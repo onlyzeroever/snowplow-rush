@@ -91,8 +91,8 @@ const RIDE_BOOST=1.15,RIDE_WIDE={monster:1.04,jet:0.92,mech:1.12,dragon:0.86,ufo
 function rideBase(){let w=8,sp=32,rate=0,v=1,bump=0;for(let j=0;j<=Math.min(save.tool,BASE_TOOLS-1);j++){const t=TOOLS[j],m=mLv(t.id),ms=mspec(t.id),mk=isMk2(t.id),
   wj=Math.min(80,Math.round(t.width*(1+ms.sizePer*m.size))),sj=t.speed*(1+ms.speedPer*m.speed)*(mk?MK2_SPEED:1);if(wj*sj>rate){rate=wj*sj;w=wj;sp=sj;}v=Math.max(v,t.value*(mk?MK2_COINS:1));bump=Math.max(bump,m.bumper||0);}
   return {w,sp,v,bump};}
-function rideTool(i){const t=TOOLS[i],b=rideBase(),ufo=t.id==='ufo',w=Math.max(8,Math.min(80,Math.round(b.w*Math.sqrt(RIDE_BOOST)*(ufo?UFO_BEAM:(RIDE_WIDE[t.id]||1)))));
-  return Object.assign({},t,{width:w,speed:ufo?Math.round(Math.sqrt(RIDE_BOOST)*b.sp*10)/10:Math.round(RIDE_BOOST*b.w*b.sp/w*10)/10,value:Math.round(b.v*RIDE_BOOST*100)/100,ride:true,bump:b.bump});}
+function rideTool(i){const t=TOOLS[i],b=rideBase(),ufo=t.id==='ufo',w=ladderOn&&!ufo&&RIDE_W2[t.id]?Math.max(8,Math.min(b.w,Math.round(b.w*RIDE_W2[t.id]))):Math.max(8,Math.min(80,Math.round(b.w*Math.sqrt(RIDE_BOOST)*(ufo?UFO_BEAM:(RIDE_WIDE[t.id]||1)))));
+  return Object.assign({},t,{width:w,speed:ufo?Math.round(Math.sqrt(RIDE_BOOST)*b.sp*10)/10:Math.round((ladderOn?Math.min(RIDE_VMAX,RIDE_BOOST*b.w*b.sp/w):RIDE_BOOST*b.w*b.sp/w)*10)/10,value:Math.round(b.v*RIDE_BOOST*100)/100,ride:true,bump:b.bump});}
 const MACHINE_UPG=['speed','size','bumper'],MUP_LV=6,MUP_BUMP=5,MUP_GROWTH=1.45,MUP_COST=0.06;
 const _mspec={};
 const MCAPS={super:[1.15,1.3,6.5e6],loader:[1.08,1.06],rotary:[1.15,1.25,7.2e7]};  // [speed cap, width cap, upgrade price base]
@@ -101,7 +101,7 @@ function mspec(tid){if(_mspec[tid])return _mspec[tid];const i=TOOLS.findIndex(t=
   else if(i>5){const n=TOOLS[i+1];scap=(i<BASE_TOOLS-1&&n)?Math.max(1.06,0.97*n.speed/t.speed):1.15;wcap=1.25;nxt=(i<BASE_TOOLS-1&&n)?n.cost:t.cost*(i<BASE_TOOLS?4:1.5);}
   else if(i>=0&&i<BASE_TOOLS-1){const n=TOOLS[i+1];scap=0.97*n.speed/t.speed;wcap=0.95*n.width/t.width;nxt=n.cost;}
   else if(i===BASE_TOOLS-1){scap=1.15;wcap=1.15;nxt=t.cost*4;}else{scap=1.15;wcap=1.25;nxt=t.cost*1.5;}
-  return _mspec[tid]={speedPer:(scap-1)/MUP_LV,sizePer:(wcap-1)/MUP_LV,upBase:Math.max(8,Math.round(nxt*MUP_COST))};}
+  if(ladderOn&&LADDER[tid])wcap=LADDER[tid][1]/LADDER[tid][0];return _mspec[tid]={speedPer:(scap-1)/MUP_LV,sizePer:(wcap-1)/MUP_LV,upBase:Math.max(8,Math.round(nxt*MUP_COST))};}
 const MK2_SPEED=1.08,MK2_COINS=1.1;
 function isMk2(tid){return !!(save.mk2&&save.mk2[tid]);}
 function mk2Cost(tid){return Math.floor(mspec(tid).upBase*Math.pow(MUP_GROWTH,MUP_LV)*2.5);}
@@ -1270,7 +1270,15 @@ const LABSZ=(()=>{try{return new URLSearchParams(location.search).get('labsize')
 // three settings: NEW = folding wings + fairer collision boxes (no change to how much you clear), SMALL = NEW + narrower
 // blades (the size Alex asked about; clears 10-13 points less of a small job), OLD = as live
 function labSizeMode(){if(!PROTO)return 'old';const m=LABSZ||save.labSize||'new';return m==='old'||m==='small'?m:'new';}
-function labSizeNew(){return labSizeMode()!=='old';}function labSizeSmall(){return labSizeMode()==='small'||(PROTO&&LABQS.has('labcurve'));}
+function labSizeNew(){return labSizeMode()!=='old';}
+var LADDER={super:[40,46],loader:[44,50],snowcat:[48,54],rotary:[52,58],icebreaker:[56,62]},LADDER_CLOCK={city:1.05,themepark:1.1,harbour:1.1,north:1.1,secret:1.1},
+  RIDE_W2={mech:1,monster:0.935,jet:0.87,dragon:0.81},RIDE_VMAX=190,ladderOn=false;
+function labLadderApply(){ladderOn=!!(PROTO&&labSizeNew());
+  if(PROTO&&REVIEW_MODE&&LABQS.has('labmax')){for(let j=0;j<=Math.min(save.tool|0,BASE_TOOLS-1);j++){const m=mLv(TOOLS[j].id);m.speed=MUP_LV;m.size=MUP_LV;}_tc.k='';persist();}
+  if(!ladderOn)return;
+  for(const id in LADDER){const t=TOOLS.find(q=>q.id===id);if(t&&t.width0==null){t.width0=t.width;t.width=LADDER[id][0];}}
+  for(const k in _mspec)delete _mspec[k];_tc.k='';
+  for(const L of LEVELS){const c=LADDER_CLOCK[L.area];if(c&&L.time0==null){L.time0=L.time;L.time=Math.round(L.time*c);}}}function labSizeSmall(){return labSizeMode()==='small'||(PROTO&&LABQS.has('labcurve'));}
 function moveSpeed(){return tool().speed*(1+mspec(tool().id).speedPer*curLv().speed)*(isMk2(tool().id)&&!chal()&&!drv()&&!msn()?MK2_SPEED:1);}
 function treasureCount(){return Object.keys(save.treasures||{}).length;}
 const MAST_PTS=[4,12,28,52,88],MAST_PER=0.02,MAST_GEMS=[10,10,15,15,25];
@@ -3244,6 +3252,8 @@ function frostVig(){const c=mk(W,VIEW_H),g=c.getContext('2d');let sd=1234567;con
   for(let y=0;y<VIEW_H;y++)for(let x=0;x<W;x++){const e=Math.min(x,W-1-x,y*1.6,(VIEW_H-1-y)*1.6);if(e>=12)continue;const p=Math.pow(1-e/12,1.7);
     g.fillStyle='rgba(150,182,230,'+(0.22*p).toFixed(3)+')';g.fillRect(x,y,1,1);
     if(rr()<p*0.8){const v=rr();g.fillStyle=v<0.4?'rgba(255,255,255,0.92)':v<0.75?'rgba(190,212,242,0.88)':'rgba(128,162,214,0.75)';g.fillRect(x,y,1,1);}}return c;}
+const SOFTQS=(()=>{try{return new URLSearchParams(location.search);}catch(e){return new Map();}})(),SOFT_K=parseFloat(SOFTQS.get('softk'))||1.2,SOFT_ON=SOFTQS.get('softbump')!=='0';
+function hardHit(a,o){return !(SOFT_ON&&labSizeNew())||Math.abs(a)>=Math.abs(o)*SOFT_K;}
 function turnAssist(tid,nf,dt){const vert=P.f===0||P.f===2,st=Math.max(1,moveSpeed()*dt),sgF=(P.f===0||P.f===3)?-1:1,sgT=(nf===1||nf===2)?1:-1;
   for(let d=1;d<=10;d++)for(const ax of vert?['y','x']:['x','y'])for(const sg of (ax===(vert?'y':'x')?[sgF,-sgF]:[sgT,-sgT])){const ox=ax==='x'?sg*d:0,oy=ax==='y'?sg*d:0;
     if(blockedBy(footprint(tid,P.x+ox,P.y+oy,nf))||blockedBy(footprint(tid,P.x+ox,P.y+oy,P.f)))continue;
@@ -3277,8 +3287,8 @@ function updatePlay(dt){
         if((tid==='monster'||o.fort)&&o.crush){if(o.fort)fortSmash(o);crushOb(o);continue;}if(tid==='mech'&&o.push&&shoveOb(o,dx?Math.sign(dx)*2:0,dy?Math.sign(dy)*2:0))continue;break;}return b;};
     const slide=(ax,mv)=>{const N=Math.max(5,Math.round(((VSPEC[tid]||{}).hw||6)*0.75)),sp=Math.abs(mv);for(let d=1;d<=N;d++)for(const sg of [1,-1]){const ox=ax==='x'?0:sg*d,oy=ax==='x'?sg*d:0;
         if(!blockedBy(footprint(tid,P.x+ox,P.y+oy,P.f))&&!blockedBy(footprint(tid,P.x+ox+(ax==='x'?mv:0),P.y+oy+(ax==='y'?mv:0),P.f))){const st=Math.min(d,Math.max(sp,0.35));if(ax==='x')P.y+=sg*st;else P.x+=sg*st;return true;}}return false;};
-    let b=tryMove(mx,0);if(!b)P.x+=mx;else if(!(CORNERS&&b==='ob'&&Math.abs(my)<Math.abs(mx)*0.5&&slide('x',mx))){if(Math.abs(P.vx)>full*0.5&&b==='ob'&&P.bumpCd<=0){P.bumpCd=0.8;hit('ob');if(tid==='ufo')addFloat(clamp(P.x,34,G.pw-34),P.y-24,'TOO BIG!','#ff8fb0',0.9);}P.vx=tid==='ufo'?-P.vx*0.35:0;}
-    b=tryMove(0,my);if(!b)P.y+=my;else if(!(CORNERS&&b==='ob'&&Math.abs(mx)<Math.abs(my)*0.5&&slide('y',my))){if(Math.abs(P.vy)>full*0.5&&b==='ob'&&P.bumpCd<=0){P.bumpCd=0.8;hit('ob');if(tid==='ufo')addFloat(clamp(P.x,34,G.pw-34),P.y-24,'TOO BIG!','#ff8fb0',0.9);}P.vy=tid==='ufo'?-P.vy*0.35:0;}
+    let b=tryMove(mx,0);if(!b)P.x+=mx;else if(!(CORNERS&&b==='ob'&&Math.abs(my)<Math.abs(mx)*0.5&&slide('x',mx))){if(Math.abs(P.vx)>full*0.5&&hardHit(P.vx,P.vy)&&b==='ob'&&P.bumpCd<=0){P.bumpCd=0.8;hit('ob');if(tid==='ufo')addFloat(clamp(P.x,34,G.pw-34),P.y-24,'TOO BIG!','#ff8fb0',0.9);}P.vx=tid==='ufo'?-P.vx*0.35:0;}
+    b=tryMove(0,my);if(!b)P.y+=my;else if(!(CORNERS&&b==='ob'&&Math.abs(mx)<Math.abs(my)*0.5&&slide('y',my))){if(Math.abs(P.vy)>full*0.5&&hardHit(P.vy,P.vx)&&b==='ob'&&P.bumpCd<=0){P.bumpCd=0.8;hit('ob');if(tid==='ufo')addFloat(clamp(P.x,34,G.pw-34),P.y-24,'TOO BIG!','#ff8fb0',0.9);}P.vy=tid==='ufo'?-P.vy*0.35:0;}
     if(tid==='mech'&&moving){run.stepT=(run.stepT||0)-dt;if(run.stepT<=0){run.stepT=0.42;P.step=(P.step|0)+1;sfx('stomp',0,{vol:0.4});}}
     const sp=Math.hypot(P.vx,P.vy);moving=sp>2;P.walkT+=dt*sp/10;P.bob=moving&&!onIce?(Math.floor(P.walkT*2)%2):0;
   } else P.bob=0;
@@ -6078,7 +6088,7 @@ MODES.roundup.tick=function(dt,tid,L){const S=G.lab;if(!S.pens||!S.pens.length||
   const vis=loose.filter(h=>h.y>camY-10&&h.y<camY+VIEW_H+10);
   if(vis.length){const pn=nearest(S.pens.map(q=>({x:q.cx,y:q.cy})));L.tgt=pn?{x:pn.x,y:pn.y,col:'#c98d4a'}:null;}else{const h=nearest(loose.map(q=>({x:q.x+4,y:q.y+3})));L.tgt=h?{x:h.x,y:h.y,col:'#ffffff'}:null;}};
 loadSave();save.sess=(save.sess||0)+1;
-if(PROTO){delete save.labSize;if(SAVE_KEY==='snowplowRush.reviewAll'&&!save.labAll){save.tool=Math.max(save.tool|0,BASE_TOOLS-1);save.rides=Object.assign({},save.rides||{});for(let i=BASE_TOOLS;i<TOOLS.length;i++)save.rides[TOOLS[i].id]=true;save.labAll=1;persist();}}
+if(PROTO){delete save.labSize;if(SAVE_KEY==='snowplowRush.reviewAll'&&!save.labAll){save.tool=Math.max(save.tool|0,BASE_TOOLS-1);save.rides=Object.assign({},save.rides||{});for(let i=BASE_TOOLS;i<TOOLS.length;i++)save.rides[TOOLS[i].id]=true;save.labAll=1;persist();}} labLadderApply();
 let offlineAway=0;{const away=(Date.now()-(save.last||Date.now()))/1000;if(save.lv.helpers>0&&away>30){offlineAway=away;offlineGain=helperIncome()*Math.min(offCap(),away)*OFFLINE_RATE*(save.pro?2:1);save.coins+=offlineGain;}}
 function fmtDur(sec){sec=Math.floor(sec);const d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);return d?d+'D'+(h?' '+h+'H':''):h?h+'H'+(m?' '+m+'M':''):Math.max(1,m)+'M';}
 // ---- title logo: drop-in with a bounce, smooth float, a glint sweep every few seconds with a sparkle ----
