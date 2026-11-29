@@ -11,6 +11,15 @@ Tools behind the linear machine ladder (lab patches p192 soft bumps, p193 ladder
   (`bw={"icebreaker":62}`) and a fixed clock (`secs=40`) for clearing-speed comparisons.
 - `ladder_run.py`, `shrink.py`: the economy sim (tools/sim ladder3) with a ladder given in px, per-area clock factors
   and combo factors.
+- `bottune.js` (Nov 29): A/B the test bot (`tools/audit/botplay.js` on main) on a fixed job/machine/seed list, with a bot
+  file (`bot=`) and settings (`cfg='{"T":2,"rZ":1,"rG":0.5}'`, read by the bot from `window.__BOTCFG`).
+  `botdbg.js`: one run traced every 0.5 s (position, clearing, goal, plan, give-ups).
+
+Bot fix (Nov 29, main): its old stuck check only noticed a machine that stopped, so with soft bumps a big machine could
+slide along a wall or rock at a gap for 30 s (Icebreaker, Maize Maze: 33%). It now counts progress as clearing snow or
+getting farther than before from where it last cleared; 2 s without either gives up the goal and the spots round it
+(half a machine width, wider and longer if it repeats there). Same 20 job/machine pairs x 3 seeds at max upgrades:
+hard bumps 69.6% -> 76.0% cleared, soft bumps 71.3% -> 79.8% (Icebreaker 59% -> 76%), runs under 50%: 17 -> 7.
 
 Findings: maps are 180 px wide and 3 stars need 85%, so a blade over ~153 px clears 3 stars of an open stretch in one
 straight pass (today's maxed Icebreaker 156, Wild Rides 160). Testers in the Suburbs were hit 19-20 times a minute in
