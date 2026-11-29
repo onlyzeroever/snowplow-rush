@@ -14,7 +14,7 @@ const fs = require('fs'), path = require('path');
 const { PLAY, seedOf } = require('../audit/botplay.js');
 
 const A = {}; for (const a of process.argv.slice(2)) { const i = a.indexOf('='); if (i < 0) A[a] = true; else A[a.slice(0, i)] = a.slice(i + 1); }
-const PAGE = A.page || 'app6.html', URL = `http://127.0.0.1:8765/${PAGE}?test=1&review=all`;
+const PAGE = A.page || 'app6.html', URL = `http://127.0.0.1:8765/${PAGE}?test=1&review=all${A.q ? '&' + A.q : ''}`;
 const FPS = 30, LV = +(A.lv || 6), SEED = +(A.seed || 1), FROM = Math.round(+(A.from || 0) * FPS), TO = FROM + Math.round(+(A.secs || 75) * FPS);
 const EVERY = +(A.every || 1), HH = +(A.h || 320), COINS = Math.round(+(A.coins || 12480));
 

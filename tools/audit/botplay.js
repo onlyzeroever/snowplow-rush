@@ -47,14 +47,30 @@ const PLAY = ([jobId, toolId, lv, seed, AVOID]) => {
     const posK = k => { const gx = k % W2, gy = (k / W2) | 0, o = OFF[(okK(gx, gy) || 1) - 1]; return [gx * STEP + o[0], gy * STEP + o[1]]; };
     const snowy = (x, y) => { let n = 0; for (let dy = -2; dy <= 2; dy += 2) for (let dx = -2; dx <= 2; dx += 2) { const cx = (x + dx) >> 1, cy = (y + dy) >> 1;
       if (cx < 0 || cy < 0 || cx >= G.cols || cy >= G.rows) continue; const k = cy * G.cols + cx; if (G.type[k] !== 9 && G.depth[k] > 0.25) n++; } return n >= 3; };
-    let progC = 0, progT = 0, plan = [], black = new Map(), curGoal = -1, now = 0, stuckT = 0, lastX = P.x, lastY = P.y, replanT = 0;
-    const st = { replans: 0, stuck: 0, stuckMax: 0, stuckAt: [], hits0: run.hits || 0 };
+    let plan = [], black = new Map(), curGoal = -1, now = 0, stuckT = 0, lastX = P.x, lastY = P.y, replanT = 0;
+    const st = { replans: 0, stuck: 0, stuckMax: 0, stuckAt: [], hits0: run.hits || 0, stalls: 0 };
+    // progress = clearing snow, or getting farther than before from where the machine last cleared some (on its way somewhere).
+    // Sliding along a wall or rocking at a gap does neither, and soft bumps never stop the machine, so the not-moving check
+    // below misses it: no progress for 2 s gives up the goal and the spots round it for a while, wider and longer if it
+    // keeps happening in the same place (a machine that can't reach one spot from here can't reach its neighbours either).
+    // window.__BOTCFG (or env BOTCFG for the command line) tunes it for experiments only: T = seconds without progress;
+    // the give-up radius in half machine widths is rZ the first time, + rG for each repeat. Nov 29 A/B: tools/sizes (lab).
+    const CFG = Object.assign({ T: 2, rZ: 1, rG: 0.5 }, window.__BOTCFG || {});
+    let progC = G.cleared, progAt = 0, refX = P.x, refY = P.y, farD = 0, failK = -1, failAt = -99, streak = 0;
+    const giveUp = k => { const gx = k % W2, gy = (k / W2) | 0;
+      streak = failK >= 0 && now - failAt < CFG.T + 3 && Math.hypot(gx - failK % W2, gy - ((failK / W2) | 0)) * STEP < 48 ? Math.min(3, streak + 1) : 0; failK = k; failAt = now;
+      const fr = R.fp(curId(), P.x, P.y, 0), r = Math.round(0.5 * Math.min(fr.w, fr.h) * (CFG.rZ + CFG.rG * streak) / STEP), until = now + 8 + 4 * streak;
+      for (let y = Math.max(0, gy - r); y <= Math.min(H2 - 1, gy + r); y++) for (let x = Math.max(0, gx - r); x <= Math.min(W2 - 1, gx + r); x++)
+        if ((x - gx) * (x - gx) + (y - gy) * (y - gy) <= r * r && !(black.get(y * W2 + x) >= until)) black.set(y * W2 + x, until);
+      plan = []; st.stalls++; };
     const keys = R.keys;
     const tick = () => {
       if (!R.G || run.ended || run.sweep) return;
-      if (curId() !== lastId) { lastId = curId(); plan = []; black.clear(); st.drives = (st.drives || 0) + 1; }
-      // no progress for 3 s while chasing a goal (rocking on the spot, pushing a wall): give that spot up for a while
-      const pc = G.cleared; if (pc > progC + 0.002 * G.clearable) { progC = pc; progT = 0; } else if ((progT += 1 / 30) > 3 && curGoal >= 0) { black.set(curGoal, now + 8); plan = []; progT = 0; st.stalls = (st.stalls || 0) + 1; }
+      if (curId() !== lastId) { lastId = curId(); plan = []; black.clear(); st.drives = (st.drives || 0) + 1; progAt = now; refX = P.x; refY = P.y; farD = 0; streak = 0; }
+      const pc = G.cleared, far = Math.hypot(P.x - refX, P.y - refY);
+      if (pc > progC + 0.0015 * G.clearable) { progC = pc; progAt = now; refX = P.x; refY = P.y; farD = 0; }
+      else if (far > farD + 4) { farD = far; progAt = now; }
+      else if (now - progAt > CFG.T && curGoal >= 0) { giveUp(curGoal); progAt = now; refX = P.x; refY = P.y; farD = 0; }
       replanT -= 1 / 30; now += 1 / 30; const moved = Math.hypot(P.x - lastX, P.y - lastY); lastX = P.x; lastY = P.y;
       if (moved < 0.05 && !(P.stun > 0)) { stuckT += 1 / 30; st.stuckMax = Math.max(st.stuckMax, stuckT); } else stuckT = 0;
       if (stuckT > 0.5 && plan.length) { st.stuck++; if (stuckT < 0.54) st.stuckAt.push([Math.round(P.x), Math.round(P.y)]); plan = []; if (curGoal >= 0) black.set(curGoal, now + 6); }
@@ -107,7 +123,7 @@ const PLAY = ([jobId, toolId, lv, seed, AVOID]) => {
     window.__botTick = null; for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) keys[k] = false;
     const pct = G.cleared / G.clearable * 100;
     Object.assign(out, { area: L.area, time: L.time, pct: +pct.toFixed(1), stars: L.stars.filter(q => pct >= q).length, tStar, sweep: !!run.swept, hits: (run.hits || 0) - st.hits0,
-      stuck: st.stuck, stuckMax: +st.stuckMax.toFixed(1), stuckAt: st.stuckAt.slice(0, 4), replans: st.replans, drives: st.drives || 0, stalls: st.stalls || 0, skips: st.skips || 0, escapes: st.escapes || 0, steps });
+      stuck: st.stuck, stuckMax: +st.stuckMax.toFixed(1), stuckAt: st.stuckAt.slice(0, 4), replans: st.replans, drives: st.drives || 0, stalls: st.stalls, skips: st.skips || 0, escapes: st.escapes || 0, steps });
   } catch (e) { out.err = String(e && e.stack || e).slice(0, 300); }
   Math.random = realRandom; performance.now = realNow; window.__botTick = null;
   try { window.__EV('(()=>{if(run&&!run.ended){run.ended=true;}G=null;state="map";return 1;})()'); } catch (e) {}
@@ -138,7 +154,8 @@ if (require.main === module) (async () => {
     let page = null, used = 0;
     const fresh = async () => { if (page) await page.context().close(); page = await (await browser.newContext({ viewport: { width: 360, height: 640 } })).newPage();
       page.on('pageerror', e => { if (page.__cur) page.__cur.pageErr = (page.__cur.pageErr || '') + e.message.slice(0, 160) + ' | '; });
-      await page.goto(URL); await page.waitForTimeout(500); used = 0; };
+      await page.goto(URL); await page.waitForTimeout(500); used = 0;
+      if (process.env.BOTCFG) await page.evaluate(c => { window.__BOTCFG = JSON.parse(c); }, process.env.BOTCFG); }; // experiments only
     await fresh();
     while (queue.length) { const { r, k } = queue.shift(); if (used >= 1) await fresh(); used++;
       const cur = {}; page.__cur = cur; let res;
