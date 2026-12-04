@@ -55,7 +55,7 @@ const PLAY = ([jobId, toolId, lv, seed, AVOID]) => {
     // keeps happening in the same place (a machine that can't reach one spot from here can't reach its neighbours either).
     // window.__BOTCFG (or env BOTCFG for the command line) tunes it for experiments only: T = seconds without progress;
     // the give-up radius in half machine widths is rZ the first time, + rG for each repeat. Nov 29 A/B: tools/sizes (lab).
-    const CFG = Object.assign({ T: 2, rZ: 1, rG: 0.5 }, window.__BOTCFG || {});
+    const CFG = Object.assign({ T: 2, rZ: 1, rG: 0.5, fast: true }, window.__BOTCFG || {});
     let progC = G.cleared, progAt = 0, refX = P.x, refY = P.y, farD = 0, failK = -1, failAt = -99, streak = 0;
     const giveUp = k => { const gx = k % W2, gy = (k / W2) | 0;
       streak = failK >= 0 && now - failAt < CFG.T + 3 && Math.hypot(gx - failK % W2, gy - ((failK / W2) | 0)) * STEP < 48 ? Math.min(3, streak + 1) : 0; failK = k; failAt = now;
@@ -103,12 +103,15 @@ const PLAY = ([jobId, toolId, lv, seed, AVOID]) => {
           const p2 = plan.length > 1 ? plan[plan.length - 2] : [P.x, P.y], b = plan[plan.length - 1], dx = Math.sign(b[0] - p2[0]), dy = Math.sign(b[1] - p2[1]);
           let dry = 0; for (let s = 1; s <= 70; s++) { const nx = b[0] + dx * STEP * s, ny = b[1] + dy * STEP * s; if (!okAt(nx, ny)) break; plan.push(posK(Math.round(ny / STEP) * W2 + Math.round(nx / STEP))); if (!snowy(nx, ny)) { if (++dry > 2) break; } else dry = 0; }
           replanT = 0.3 + plan.length / 60; } }
-      while (plan.length && Math.hypot(plan[0][0] - P.x, plan[0][1] - P.y) < 2.5) plan.shift();
+      // fast machines (Wild Rides, a maxed Icebreaker: 5-6 px a frame) jump over a 2.5 px waypoint and circle back: scale the
+      // arrival radius and the rolling dead zone with how far the machine moves in one frame (Dec 5)
+      const stepPx = CFG.fast ? R.upg.moveSpeed() / 30 : 0, arrive = Math.max(2.5, stepPx * 0.7);
+      while (plan.length && Math.hypot(plan[0][0] - P.x, plan[0][1] - P.y) < arrive) plan.shift();
       // the nearest snow is right under us (the blade is out front): skip that spot for a few seconds
       if (!plan.length && curGoal >= 0) { black.set(curGoal, now + 3); replanT = 0; st.skips = (st.skips || 0) + 1; }
       for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) keys[k] = false;
       // steer: a loose dead zone while rolling, a tight one when pressed against something (lines a big machine up with a narrow gap)
-      if (plan.length) { const dx = plan[0][0] - P.x, dy = plan[0][1] - P.y, dz = moved < 0.3 ? 0.25 : 1.2; if (dx > dz) keys.ArrowRight = true; if (dx < -dz) keys.ArrowLeft = true; if (dy > dz) keys.ArrowDown = true; if (dy < -dz) keys.ArrowUp = true; }
+      if (plan.length) { const dx = plan[0][0] - P.x, dy = plan[0][1] - P.y, dz = moved < 0.3 ? 0.25 : Math.max(1.2, stepPx * 0.5); if (dx > dz) keys.ArrowRight = true; if (dx < -dz) keys.ArrowLeft = true; if (dy > dz) keys.ArrowDown = true; if (dy < -dz) keys.ArrowUp = true; }
     };
     window.__botTick = tick; window.__botDbg = () => ({ k0: st.lastK0, W2, pw: G.pw, plan: plan.length, goal: curGoal, x: P.x, y: P.y, st, okHere: okAt(P.x, P.y), grid: [W2, H2] });
     const tStar = [null, null, null], T0 = run.time; let steps = 0, t;
