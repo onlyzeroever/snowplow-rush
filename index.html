@@ -62,7 +62,7 @@ const TOOLS=[
   {id:'tractor',name:'TRACTOR',    cost:32000,  width:21, speed:52, value:3.2},
   {id:'truck',  name:'PLOW TRUCK', cost:82000,   width:29, speed:62, value:4.5},
   {id:'super',  name:'SUPER PLOW', cost:680000, width:40, speed:74, value:6.5},
-  {id:'loader', name:'FRONT LOADER',cost:2.5e6, width:52, speed:80, value:7.5},
+  {id:'loader', name:'FRONT LOADER',cost:2.5e6, width:52, speed:87, value:7.5},
   {id:'snowcat',name:'SNOWCAT',    cost:6.5e6,  width:44, speed:92, value:9.5},
   {id:'rotary', name:'ROTARY BLOWER',cost:1.8e7, width:48, speed:104,value:13.5},
   {id:'icebreaker',name:'ICEBREAKER',cost:1.8e8, width:62, speed:132,value:18},
@@ -89,17 +89,23 @@ const RIDE_BOOST=1.15,RIDE_WIDE={monster:1.04,jet:0.92,mech:1.12,dragon:0.86,ufo
 function rideBase(){let w=8,sp=32,rate=0,v=1,bump=0;for(let j=0;j<=Math.min(save.tool,BASE_TOOLS-1);j++){const t=TOOLS[j],m=mLv(t.id),ms=mspec(t.id),mk=isMk2(t.id),
   wj=Math.min(80,Math.round(t.width*(1+ms.sizePer*m.size))),sj=t.speed*(1+ms.speedPer*m.speed)*(mk?MK2_SPEED:1);if(wj*sj>rate){rate=wj*sj;w=wj;sp=sj;}v=Math.max(v,t.value*(mk?MK2_COINS:1));bump=Math.max(bump,m.bumper||0);}
   return {w,sp,v,bump};}
-function rideTool(i){const t=TOOLS[i],b=rideBase(),ufo=t.id==='ufo',w=Math.max(8,Math.min(80,Math.round(b.w*Math.sqrt(RIDE_BOOST)*(ufo?UFO_BEAM:(RIDE_WIDE[t.id]||1)))));
-  return Object.assign({},t,{width:w,speed:ufo?Math.round(Math.sqrt(RIDE_BOOST)*b.sp*10)/10:Math.round(RIDE_BOOST*b.w*b.sp/w*10)/10,value:Math.round(b.v*RIDE_BOOST*100)/100,ride:true,bump:b.bump});}
+function rideTool(i){const t=TOOLS[i],b=rideBase(),ufo=t.id==='ufo',w=ladderOn&&!ufo&&RIDE_W2[t.id]?Math.max(8,Math.min(b.w,Math.round(b.w*RIDE_W2[t.id]))):Math.max(8,Math.min(80,Math.round(b.w*Math.sqrt(RIDE_BOOST)*(ufo?UFO_BEAM:(RIDE_WIDE[t.id]||1)))));
+  return Object.assign({},t,{width:w,speed:ufo?Math.round(Math.sqrt(RIDE_BOOST)*b.sp*10)/10:Math.round((ladderOn?Math.min(RIDE_VMAX,RIDE_BOOST*b.w*b.sp/w):RIDE_BOOST*b.w*b.sp/w)*10)/10,value:Math.round(b.v*RIDE_BOOST*100)/100,ride:true,bump:b.bump});}
 const MACHINE_UPG=['speed','size','bumper'],MUP_LV=6,MUP_BUMP=5,MUP_GROWTH=1.45,MUP_COST=0.06;
 const _mspec={};
-const MCAPS={super:[1.15,1.3,6.5e6],loader:[1.08,1.06],rotary:[1.15,1.25,7.2e7]};  // [speed cap, width cap, upgrade price base]
+const MCAPS={super:[1.15,1.3,6.5e6],loader:[1.04,1.06],rotary:[1.15,1.25,7.2e7]};  // [speed cap, width cap, upgrade price base]
+var LADDER={super:[40,46],loader:[44,50],snowcat:[48,54],rotary:[52,58],icebreaker:[56,62]},LADDER_CLOCK={city:1.05,themepark:1.1,harbour:1.1,north:1.1,secret:1.1},
+  RIDE_W2={mech:1,monster:0.935,jet:0.87,dragon:0.81},RIDE_VMAX=190,ladderOn=true;
+function ladderApply(){if(ladderApply.done)return;ladderApply.done=1;
+  for(const id in LADDER){const t=TOOLS.find(q=>q.id===id);if(t&&t.width0==null){t.width0=t.width;t.width=LADDER[id][0];}}
+  for(const k in _mspec)delete _mspec[k];try{_tc.k='';}catch(e){}
+  for(const L of LEVELS){const c=LADDER_CLOCK[L.area];if(c&&L.time0==null){L.time0=L.time;L.time=Math.round(L.time*c);}}}
 function mspec(tid){if(_mspec[tid])return _mspec[tid];const i=TOOLS.findIndex(t=>t.id===tid),t=TOOLS[i];let scap,wcap,nxt;
   if(MCAPS[tid]){const q=MCAPS[tid];scap=q[0];wcap=q[1];nxt=q[2]||TOOLS[i+1].cost;}
   else if(i>5){const n=TOOLS[i+1];scap=(i<BASE_TOOLS-1&&n)?Math.max(1.06,0.97*n.speed/t.speed):1.15;wcap=1.25;nxt=(i<BASE_TOOLS-1&&n)?n.cost:t.cost*(i<BASE_TOOLS?4:1.5);}
   else if(i>=0&&i<BASE_TOOLS-1){const n=TOOLS[i+1];scap=0.97*n.speed/t.speed;wcap=0.95*n.width/t.width;nxt=n.cost;}
   else if(i===BASE_TOOLS-1){scap=1.15;wcap=1.15;nxt=t.cost*4;}else{scap=1.15;wcap=1.25;nxt=t.cost*1.5;}
-  return _mspec[tid]={speedPer:(scap-1)/MUP_LV,sizePer:(wcap-1)/MUP_LV,upBase:Math.max(8,Math.round(nxt*MUP_COST))};}
+  if(ladderOn&&LADDER[tid])wcap=LADDER[tid][1]/LADDER[tid][0];return _mspec[tid]={speedPer:(scap-1)/MUP_LV,sizePer:(wcap-1)/MUP_LV,upBase:Math.max(8,Math.round(nxt*MUP_COST))};}
 const MK2_SPEED=1.08,MK2_COINS=1.1;
 function isMk2(tid){return !!(save.mk2&&save.mk2[tid]);}
 function mk2Cost(tid){return Math.floor(mspec(tid).upBase*Math.pow(MUP_GROWTH,MUP_LV)*2.5);}
@@ -2491,7 +2497,8 @@ function drawRig(g,tid,x,y,f,bwPx,pl,bob,fr,flash,si,kidOverride){
   } else {const v=vehicleSprite(tid,bwPx,pl,fr,si);
     if(tid==='ufo'){g.fillStyle='rgba(30,40,80,0.28)';pixCircle(g,x,y+4,11);const lift=6+bob;g.save();g.translate(x,y-lift);g.rotate(f*Math.PI/2);if(flash)g.globalAlpha=0.5;g.drawImage(v.c,-v.ox,-v.oy);g.restore();return;}
     g.save();g.translate(x,y);g.rotate(f*Math.PI/2);if(flash)g.globalAlpha=0.5;g.drawImage(v.c,-v.ox,-v.oy);const vs=VSPEC[tid];if(vs.bt)drawGuards(g,-Math.floor(bwPx/2),-vs.hh-vs.bt,bwPx,vs.bt,true);g.restore();}}
-function footprint(tid,x,y,f){if(isKidTool(tid))return{x:x-5,y:y-5,w:10,h:6};const s=VSPEC[tid];
+var CSPEC={loader:{hw:11,hh:20},icebreaker:{hw:12,hh:20},super:{hw:11,hh:20},snowcat:{hw:12,hh:19},rotary:{hw:12,hh:20},monster:{hw:11,hh:14},jet:{hw:10,hh:18},mech:{hw:13,hh:12},dragon:{hw:8,hh:17}};
+function footprint(tid,x,y,f){if(isKidTool(tid))return{x:x-5,y:y-5,w:10,h:6};const s=(CSPEC&&CSPEC[tid])||VSPEC[tid];
   return (f===0||f===2)?{x:x-s.hw,y:y-s.hh,w:s.hw*2,h:s.hh*2}:{x:x-s.hh,y:y-s.hw,w:s.hh*2,h:s.hw*2};}
 function bladeRect(tid,x,y,f,bw){
   if(isKidTool(tid)){const th=tid==='blower'?6:tid==='pusher'?4:3;const r=kidBladeRect(Math.round(x),Math.round(y),f,bw,th);
@@ -2699,6 +2706,13 @@ function hit(kind,spill){
   if(lose>=1){save.coins-=lose;run.earned-=lose;const n=Math.max(3,Math.min(8,Math.ceil(lose/2)));
     for(let i=0;i<n;i++){const a=i/n*Math.PI*2+rnd(-0.3,0.3),sp=rnd(30,55);pickups.push({x:P.x,y:P.y-4,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp*0.7,z:2,vz:rnd(50,80),v:lose/n,t:0});}
     addFloat(P.x,P.y-22,'-'+fmt(lose),'#ff6a7a',1.1);}else addFloat(P.x,P.y-20,'OUCH!','#ff9aa8');}
+const SOFTQS=(()=>{try{return new URLSearchParams(location.search);}catch(e){return new Map();}})(),SOFT_K=parseFloat(SOFTQS.get('softk'))||1.2,SOFT_ON=SOFTQS.get('softbump')!=='0';
+function hardHit(a,o){return !SOFT_ON||Math.abs(a)>=Math.abs(o)*SOFT_K;}
+function turnAssist(tid,nf,dt){const vert=P.f===0||P.f===2,st=Math.max(1,moveSpeed()*dt),sgF=(P.f===0||P.f===3)?-1:1,sgT=(nf===1||nf===2)?1:-1;
+  for(let d=1;d<=10;d++)for(const ax of vert?['y','x']:['x','y'])for(const sg of (ax===(vert?'y':'x')?[sgF,-sgF]:[sgT,-sgT])){const ox=ax==='x'?sg*d:0,oy=ax==='y'?sg*d:0;
+    if(blockedBy(footprint(tid,P.x+ox,P.y+oy,nf))||blockedBy(footprint(tid,P.x+ox,P.y+oy,P.f)))continue;
+    const m=Math.min(d,st)*sg,mx=ax==='x'?m:0,my=ax==='y'?m:0;if(blockedBy(footprint(tid,P.x+mx,P.y+my,P.f)))return;P.x+=mx;P.y+=my;run.taN=(run.taN||0)+1;
+    if(!blockedBy(footprint(tid,P.x,P.y,nf)))P.f=nf;return;}}
 function updatePlay(dt){
   if(run.ended){updateFx(dt);return;}
   if(run.offer)return;
@@ -2711,7 +2725,7 @@ function updatePlay(dt){
     run.moved=true;if(!save.tut)track('tutorial_done',{job:G.def.id});save.tut=true;
     const ax=Math.abs(dir.x),ay=Math.abs(dir.y);let nf=P.f;
     if(ax>ay*1.15)nf=dir.x>0?1:3;else if(ay>ax*1.15)nf=dir.y>0?2:0;else{const cand=[dir.x>0?1:3,dir.y>0?2:0];if(!cand.includes(P.f))nf=ax>ay?cand[0]:cand[1];}
-    if(nf!==P.f&&!blockedBy(footprint(tid,P.x,P.y,nf)))P.f=nf;
+    if(nf!==P.f){if(!blockedBy(footprint(tid,P.x,P.y,nf)))P.f=nf;else if(!isKidTool(tid)&&!window.__noTA)turnAssist(tid,nf,dt);}
     tvx=dir.x*full*dir.m;tvy=dir.y*full*dir.m;}
   // ice: once the snow is scraped off an ice patch, you slide
   const fi=(clamp(Math.floor(P.y/2),0,G.rows-1))*G.cols+clamp(Math.floor(P.x/2),0,G.cols-1),onIce=G.type[fi]===T_ICE&&G.depth[fi]<CLEAR_T;
@@ -2727,8 +2741,8 @@ function updatePlay(dt){
         if(tid==='monster'&&o.crush){crushOb(o);continue;}if(tid==='mech'&&o.push&&shoveOb(o,dx?Math.sign(dx)*2:0,dy?Math.sign(dy)*2:0))continue;break;}return b;};
     const slide=(ax,mv)=>{const N=Math.max(5,Math.round(((VSPEC[tid]||{}).hw||6)*0.75)),sp=Math.abs(mv);for(let d=1;d<=N;d++)for(const sg of [1,-1]){const ox=ax==='x'?0:sg*d,oy=ax==='x'?sg*d:0;
         if(!blockedBy(footprint(tid,P.x+ox,P.y+oy,P.f))&&!blockedBy(footprint(tid,P.x+ox+(ax==='x'?mv:0),P.y+oy+(ax==='y'?mv:0),P.f))){const st=Math.min(d,Math.max(sp,0.35));if(ax==='x')P.y+=sg*st;else P.x+=sg*st;return true;}}return false;};
-    let b=tryMove(mx,0);if(!b)P.x+=mx;else if(!(CORNERS&&b==='ob'&&Math.abs(my)<Math.abs(mx)*0.5&&slide('x',mx))){if(Math.abs(P.vx)>full*0.5&&b==='ob'&&P.bumpCd<=0){P.bumpCd=0.8;hit('ob');if(tid==='ufo')addFloat(clamp(P.x,34,G.pw-34),P.y-24,'TOO BIG!','#ff8fb0',0.9);}P.vx=tid==='ufo'?-P.vx*0.35:0;}
-    b=tryMove(0,my);if(!b)P.y+=my;else if(!(CORNERS&&b==='ob'&&Math.abs(mx)<Math.abs(my)*0.5&&slide('y',my))){if(Math.abs(P.vy)>full*0.5&&b==='ob'&&P.bumpCd<=0){P.bumpCd=0.8;hit('ob');if(tid==='ufo')addFloat(clamp(P.x,34,G.pw-34),P.y-24,'TOO BIG!','#ff8fb0',0.9);}P.vy=tid==='ufo'?-P.vy*0.35:0;}
+    let b=tryMove(mx,0);if(!b)P.x+=mx;else if(!(CORNERS&&b==='ob'&&Math.abs(my)<Math.abs(mx)*0.5&&slide('x',mx))){if(Math.abs(P.vx)>full*0.5&&hardHit(P.vx,P.vy)&&b==='ob'&&P.bumpCd<=0){P.bumpCd=0.8;hit('ob');if(tid==='ufo')addFloat(clamp(P.x,34,G.pw-34),P.y-24,'TOO BIG!','#ff8fb0',0.9);}P.vx=tid==='ufo'?-P.vx*0.35:0;}
+    b=tryMove(0,my);if(!b)P.y+=my;else if(!(CORNERS&&b==='ob'&&Math.abs(mx)<Math.abs(my)*0.5&&slide('y',my))){if(Math.abs(P.vy)>full*0.5&&hardHit(P.vy,P.vx)&&b==='ob'&&P.bumpCd<=0){P.bumpCd=0.8;hit('ob');if(tid==='ufo')addFloat(clamp(P.x,34,G.pw-34),P.y-24,'TOO BIG!','#ff8fb0',0.9);}P.vy=tid==='ufo'?-P.vy*0.35:0;}
     if(tid==='mech'&&moving){run.stepT=(run.stepT||0)-dt;if(run.stepT<=0){run.stepT=0.42;P.step=(P.step|0)+1;sfx('stomp',0,{vol:0.4});}}
     const sp=Math.hypot(P.vx,P.vy);moving=sp>2;P.walkT+=dt*sp/10;P.bob=moving&&!onIce?(Math.floor(P.walkT*2)%2):0;
   } else P.bob=0;
@@ -3994,7 +4008,7 @@ function drawNode(i,x,y,st){const L=LEVELS[i],wild=L.area==='secret',stars=save.
   if(!small&&(st!=='locked'||stars>0)){R(b,x-10,y+r,21,7,K);R(b,x-9,y+r+1,19,5,'#13306b');for(let s=0;s<3;s++)b.drawImage(stars>s?SPR.star:SPR.starOff,x-8+s*6,y+r+1);}}
 function nodeLabel(x,y,s,col,bg){const w=textW(s)+6,lx=clamp(Math.round(x-w/2),1,W-w-4);R(b,lx,y,w,9,K);R(b,lx+1,y+1,w-2,7,bg||'#13306b');text(b,s,lx+3,y+2,col||'#ffffff',{outline:null});}
 function gatePos(id){if(id==='lane')return {x:94,y:rivY(94)-RIV_HW-8};if(id==='shops')return {x:92,y:MW_Y0-14};const e=mapEdges().find(e=>e.b===id);if(!e)return null;const p=e.pts[Math.max(0,e.pts.length-30)];return {x:p[0],y:p[1]};}
-const TOLLPOS={retreat:{x:146,y:1752,bx:154},stadium:{x:100,y:1122,bx:110}};
+const TOLLPOS={retreat:{x:146,y:SY(1752),bx:154},stadium:{x:100,y:SY(1122),bx:110}};
 function drawBoom(x,y,down,col){R(b,x-11,y-5,3,8,K);R(b,x-10,y-4,1,6,'#dfe5ef');if(down){R(b,x-10,y-2,22,4,K);for(let k=0;k<5;k++)R(b,x-9+k*4,y-1,2,2,k%2?'#ffffff':(col||'#e03a4e'));R(b,x-9+20,y-1,1,2,'#ffffff');}
   else{R(b,x-10,y-20,4,18,K);for(let k=0;k<4;k++)R(b,x-9,y-19+k*4,2,2,k%2?'#ffffff':(col||'#e03a4e'));}}
 // ---- your helpers, out working round your house: one per Helpers level, up to six ----
@@ -4914,7 +4928,7 @@ window.addEventListener('keyup',e=>{keys[e.key]=false;});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(state==='play'&&run&&!run.ended)paused=true;persist();if(AC)try{Promise.resolve(AC.suspend()).catch(()=>{});}catch(e){}}else if(AC)try{Promise.resolve(AC.resume()).catch(()=>{});}catch(e){}});
 setInterval(persist,5000);
 
-loadSave();save.sess=(save.sess||0)+1;
+ladderApply();loadSave();save.sess=(save.sess||0)+1;
 let offlineAway=0;{const away=(Date.now()-(save.last||Date.now()))/1000;if(save.lv.helpers>0&&away>30){offlineAway=away;offlineGain=helperIncome()*Math.min(offCap(),away)*OFFLINE_RATE*(save.pro?2:1);save.coins+=offlineGain;}}
 function fmtDur(sec){sec=Math.floor(sec);const d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);return d?d+'D'+(h?' '+h+'H':''):h?h+'H'+(m?' '+m+'M':''):Math.max(1,m)+'M';}
 // ---- title logo: drop-in with a bounce, smooth float, a glint sweep every few seconds with a sparkle ----
@@ -4962,7 +4976,7 @@ function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;try{aqTick(
   drawLogo();
   requestAnimationFrame(frame);}
 requestAnimationFrame(frame);
-if(TEST_MODE)window.__STEP=(n,dt,dr)=>{if(pendingStart){pendingStart.f=1;runPendingStart();}for(let i=0;i<n;i++){if(window.__botTick)window.__botTick();update(dt||1/30);if(dr&&i%dr===0)draw();}draw();};
+if(TEST_MODE)window.__STEP=(n,dt,dr)=>{if(pendingStart){pendingStart.f=1;runPendingStart();}for(let i=0;i<n;i++){if(window.__botTick)window.__botTick();update(dt||1/30);if(dr&&i%dr===0)draw();}if(!window.__noDraw)draw();};
 if(TEST_MODE)window.__UI={list:()=>ui.map(q=>q.id),rects:()=>ui.map(q=>[q.id,q.x,q.y,q.w,q.h]),press:id=>{const q=ui.find(z=>z.id===id);if(!q)return false;q.fn();return true;},get state(){return state;}};
 window.__MONEY={get run(){return run;},get P(){return P;},get G(){return G;},tool:()=>tool(),setShop:(o,t)=>{shopOpen=o;shopTab=t;},setState:v=>{state=v;},setSkin:(t,k)=>{skinFor=t;skinSel=k;},nextRideIdx:()=>nextRideIdx(),rideNextIdx:()=>rideNextIdx(),owns:i=>owns(i),rideTool:i=>rideTool(i),buyRideCoins:i=>buyRideCoins(i),rideForSale:()=>rideForSale(),buyRide:(i,g)=>buyRide(i,g),premium:()=>shopBuyPremium(),starter:()=>shopBuyStarter(),offCap:()=>offCap(),toolIdx:x=>toolIdx(x),lvIdx:x=>lvIdx(x),startLevel:(i,o)=>startLevel(i,o),endRound:a=>endRound(a),missionOn:i=>missionOn(i),TOOLS};
 if(TEST_MODE)window.__EV=(src)=>eval(src);if(TEST_MODE)window.__LM=(id,w,h)=>{w=w||64;h=h||56;const c=mk(w,h),g=c.getContext('2d');lmArt(g,id,w>>1,h>>1);return c;};
