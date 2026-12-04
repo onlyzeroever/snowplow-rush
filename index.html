@@ -64,7 +64,7 @@ const TOOLS=[
   {id:'tractor',name:'TRACTOR',    cost:32000,  width:21, speed:52, value:3.2},
   {id:'truck',  name:'PLOW TRUCK', cost:82000,   width:29, speed:62, value:4.5},
   {id:'super',  name:'SUPER PLOW', cost:680000, width:40, speed:74, value:6.5},
-  {id:'loader', name:'FRONT LOADER',cost:2.5e6, width:52, speed:80, value:7.5},
+  {id:'loader', name:'FRONT LOADER',cost:2.5e6, width:52, speed:87, value:7.5},
   {id:'snowcat',name:'SNOWCAT',    cost:6.5e6,  width:44, speed:92, value:9.5},
   {id:'rotary', name:'ROTARY BLOWER',cost:1.8e7, width:48, speed:104,value:13.5},
   {id:'icebreaker',name:'ICEBREAKER',cost:1.8e8, width:62, speed:132,value:18},
@@ -95,7 +95,13 @@ function rideTool(i){const t=TOOLS[i],b=rideBase(),ufo=t.id==='ufo',w=ladderOn&&
   return Object.assign({},t,{width:w,speed:ufo?Math.round(Math.sqrt(RIDE_BOOST)*b.sp*10)/10:Math.round((ladderOn?Math.min(RIDE_VMAX,RIDE_BOOST*b.w*b.sp/w):RIDE_BOOST*b.w*b.sp/w)*10)/10,value:Math.round(b.v*RIDE_BOOST*100)/100,ride:true,bump:b.bump});}
 const MACHINE_UPG=['speed','size','bumper'],MUP_LV=6,MUP_BUMP=5,MUP_GROWTH=1.45,MUP_COST=0.06;
 const _mspec={};
-const MCAPS={super:[1.15,1.3,6.5e6],loader:[1.08,1.06],rotary:[1.15,1.25,7.2e7]};  // [speed cap, width cap, upgrade price base]
+const MCAPS={super:[1.15,1.3,6.5e6],loader:[1.04,1.06],rotary:[1.15,1.25,7.2e7]};  // [speed cap, width cap, upgrade price base]
+var LADDER={super:[40,46],loader:[44,50],snowcat:[48,54],rotary:[52,58],icebreaker:[56,62]},LADDER_CLOCK={city:1.05,themepark:1.1,harbour:1.1,north:1.1,secret:1.1},
+  RIDE_W2={mech:1,monster:0.935,jet:0.87,dragon:0.81},RIDE_VMAX=190,ladderOn=true;
+function ladderApply(){if(ladderApply.done)return;ladderApply.done=1;
+  for(const id in LADDER){const t=TOOLS.find(q=>q.id===id);if(t&&t.width0==null){t.width0=t.width;t.width=LADDER[id][0];}}
+  for(const k in _mspec)delete _mspec[k];try{_tc.k='';}catch(e){}
+  for(const L of LEVELS){const c=LADDER_CLOCK[L.area];if(c&&L.time0==null){L.time0=L.time;L.time=Math.round(L.time*c);}}}
 function mspec(tid){if(_mspec[tid])return _mspec[tid];const i=TOOLS.findIndex(t=>t.id===tid),t=TOOLS[i];let scap,wcap,nxt;
   if(MCAPS[tid]){const q=MCAPS[tid];scap=q[0];wcap=q[1];nxt=q[2]||TOOLS[i+1].cost;}
   else if(i>5){const n=TOOLS[i+1];scap=(i<BASE_TOOLS-1&&n)?Math.max(1.06,0.97*n.speed/t.speed):1.15;wcap=1.25;nxt=(i<BASE_TOOLS-1&&n)?n.cost:t.cost*(i<BASE_TOOLS?4:1.5);}
@@ -1255,7 +1261,6 @@ function sizeCurve(px){return px<=64?px:64+(px-64)*LABCURVE;}
 function bladeCells(t){t=t||tool();let c=bladeRaw(t);if(labSizeSmall()&&!isKidTool(t.id))c=Math.round(sizeCurve(c*2)/2);
   if(state==='play'&&G&&G.def&&G.def.mode==='snowday'&&run&&run.lab&&run.lab.mega>0)c=Math.round(c*1.7);return c;}
 function sizeComp(){if(!labSizeSmall())return 1;const t=tool();if(isKidTool(t.id))return 1;const r=bladeRaw(t);return r/Math.max(1,Math.round(sizeCurve(r*2)/2));}
-const CSPEC={loader:{hw:11,hh:20},icebreaker:{hw:12,hh:20},super:{hw:11,hh:20},snowcat:{hw:12,hh:19},rotary:{hw:12,hh:20},monster:{hw:11,hh:14},jet:{hw:10,hh:18},mech:{hw:13,hh:12},dragon:{hw:8,hh:17}};
 // wing plow: how far each wing can reach before it would hit a wall / prop (in the blade's own left/right)
 let RIGWING=null;
 function wingUpdate(tid,dt){if(!labSizeNew()||!LABFOLD||isKidTool(tid)||tid==='ufo'||!VSPEC[tid]||!VSPEC[tid].bt){P.wing=null;return;}const s2=VSPEC[tid],half=Math.floor(bladeCells()),f=P.f,
@@ -1270,15 +1275,7 @@ const LABSZ=(()=>{try{return new URLSearchParams(location.search).get('labsize')
 // three settings: NEW = folding wings + fairer collision boxes (no change to how much you clear), SMALL = NEW + narrower
 // blades (the size Alex asked about; clears 10-13 points less of a small job), OLD = as live
 function labSizeMode(){if(!PROTO)return 'old';const m=LABSZ||save.labSize||'new';return m==='old'||m==='small'?m:'new';}
-function labSizeNew(){return labSizeMode()!=='old';}
-var LADDER={super:[40,46],loader:[44,50],snowcat:[48,54],rotary:[52,58],icebreaker:[56,62]},LADDER_CLOCK={city:1.05,themepark:1.1,harbour:1.1,north:1.1,secret:1.1},
-  RIDE_W2={mech:1,monster:0.935,jet:0.87,dragon:0.81},RIDE_VMAX=190,ladderOn=false;
-function labLadderApply(){ladderOn=!!(PROTO&&labSizeNew());
-  if(PROTO&&REVIEW_MODE&&LABQS.has('labmax')){for(let j=0;j<=Math.min(save.tool|0,BASE_TOOLS-1);j++){const m=mLv(TOOLS[j].id);m.speed=MUP_LV;m.size=MUP_LV;}_tc.k='';persist();}
-  if(!ladderOn)return;
-  for(const id in LADDER){const t=TOOLS.find(q=>q.id===id);if(t&&t.width0==null){t.width0=t.width;t.width=LADDER[id][0];}}
-  for(const k in _mspec)delete _mspec[k];_tc.k='';
-  for(const L of LEVELS){const c=LADDER_CLOCK[L.area];if(c&&L.time0==null){L.time0=L.time;L.time=Math.round(L.time*c);}}}function labSizeSmall(){return labSizeMode()==='small'||(PROTO&&LABQS.has('labcurve'));}
+function labSizeNew(){return labSizeMode()!=='old';}function labSizeSmall(){return labSizeMode()==='small'||(PROTO&&LABQS.has('labcurve'));}
 function moveSpeed(){return tool().speed*(1+mspec(tool().id).speedPer*curLv().speed)*(isMk2(tool().id)&&!chal()&&!drv()&&!msn()?MK2_SPEED:1);}
 function treasureCount(){return Object.keys(save.treasures||{}).length;}
 const MAST_PTS=[4,12,28,52,88],MAST_PER=0.02,MAST_GEMS=[10,10,15,15,25];
@@ -2972,7 +2969,8 @@ function drawRig(g,tid,x,y,f,bwPx,pl,bob,fr,flash,si,kidOverride){
   } else {const v=vehicleSprite(tid,bwPx,pl,fr,si);
     if(tid==='ufo'){g.fillStyle='rgba(30,40,80,0.28)';pixCircle(g,x,y+4,11);const lift=6+bob;g.save();g.translate(x,y-lift);g.rotate(f*Math.PI/2);if(flash)g.globalAlpha=0.5;g.drawImage(v.c,-v.ox,-v.oy);g.restore();return;}
     g.save();g.translate(x,y);g.rotate(f*Math.PI/2);if(flash)g.globalAlpha=0.5;const vs=VSPEC[tid],wg=RIGWING;RIGWING=null;if(wg&&wg.f===f&&(wg.n<wg.half-0.5||wg.p<wg.half-0.5)){const bh=Math.max(rigBodyHalf(v,vs.hh),vs.hw+1);g.save();g.beginPath();g.rect(-bh,-300,bh*2,600);g.rect(-wg.n,-300,wg.n+wg.p,300-vs.hh+3);g.clip();g.drawImage(v.c,-v.ox,-v.oy);g.restore();for(const [sg,len] of [[-1,wg.n],[1,wg.p]])if(len<wg.half-0.5){const ex=Math.round(sg*len),y0=-vs.hh-vs.bt;R(g,sg<0?ex-1:ex-2,y0-1,3,vs.bt+2,K);R(g,sg<0?ex:ex-1,y0,1,vs.bt,'#9aa4b8');}}else g.drawImage(v.c,-v.ox,-v.oy);if(vs.bt)drawGuards(g,-Math.floor(bwPx/2),-vs.hh-vs.bt,bwPx,vs.bt,true);g.restore();}}
-function footprint(tid,x,y,f){if(isKidTool(tid))return{x:x-5,y:y-5,w:10,h:6};const s=(labSizeNew()&&LABTRIM&&CSPEC[tid])||VSPEC[tid];
+var CSPEC={loader:{hw:11,hh:20},icebreaker:{hw:12,hh:20},super:{hw:11,hh:20},snowcat:{hw:12,hh:19},rotary:{hw:12,hh:20},monster:{hw:11,hh:14},jet:{hw:10,hh:18},mech:{hw:13,hh:12},dragon:{hw:8,hh:17}};
+function footprint(tid,x,y,f){if(isKidTool(tid))return{x:x-5,y:y-5,w:10,h:6};const s=(CSPEC&&CSPEC[tid])||VSPEC[tid];
   return (f===0||f===2)?{x:x-s.hw,y:y-s.hh,w:s.hw*2,h:s.hh*2}:{x:x-s.hh,y:y-s.hw,w:s.hh*2,h:s.hw*2};}
 function bladeRect(tid,x,y,f,bw){
   if(isKidTool(tid)){const th=tid==='blower'?6:tid==='pusher'?4:3;const r=kidBladeRect(Math.round(x),Math.round(y),f,bw,th);
@@ -3253,7 +3251,7 @@ function frostVig(){const c=mk(W,VIEW_H),g=c.getContext('2d');let sd=1234567;con
     g.fillStyle='rgba(150,182,230,'+(0.22*p).toFixed(3)+')';g.fillRect(x,y,1,1);
     if(rr()<p*0.8){const v=rr();g.fillStyle=v<0.4?'rgba(255,255,255,0.92)':v<0.75?'rgba(190,212,242,0.88)':'rgba(128,162,214,0.75)';g.fillRect(x,y,1,1);}}return c;}
 const SOFTQS=(()=>{try{return new URLSearchParams(location.search);}catch(e){return new Map();}})(),SOFT_K=parseFloat(SOFTQS.get('softk'))||1.2,SOFT_ON=SOFTQS.get('softbump')!=='0';
-function hardHit(a,o){return !(SOFT_ON&&labSizeNew())||Math.abs(a)>=Math.abs(o)*SOFT_K;}
+function hardHit(a,o){return !SOFT_ON||Math.abs(a)>=Math.abs(o)*SOFT_K;}
 function turnAssist(tid,nf,dt){const vert=P.f===0||P.f===2,st=Math.max(1,moveSpeed()*dt),sgF=(P.f===0||P.f===3)?-1:1,sgT=(nf===1||nf===2)?1:-1;
   for(let d=1;d<=10;d++)for(const ax of vert?['y','x']:['x','y'])for(const sg of (ax===(vert?'y':'x')?[sgF,-sgF]:[sgT,-sgT])){const ox=ax==='x'?sg*d:0,oy=ax==='y'?sg*d:0;
     if(blockedBy(footprint(tid,P.x+ox,P.y+oy,nf))||blockedBy(footprint(tid,P.x+ox,P.y+oy,P.f)))continue;
@@ -3271,7 +3269,7 @@ function updatePlay(dt){
     run.moved=true;if(!save.tut)track('tutorial_done',{job:G.def.id});save.tut=true;
     const ax=Math.abs(dir.x),ay=Math.abs(dir.y);let nf=P.f;
     if(ax>ay*1.15)nf=dir.x>0?1:3;else if(ay>ax*1.15)nf=dir.y>0?2:0;else{const cand=[dir.x>0?1:3,dir.y>0?2:0];if(!cand.includes(P.f))nf=ax>ay?cand[0]:cand[1];}
-    if(nf!==P.f){if(!blockedBy(footprint(tid,P.x,P.y,nf)))P.f=nf;else if(labSizeNew()&&!isKidTool(tid)&&!window.__noTA)turnAssist(tid,nf,dt);}
+    if(nf!==P.f){if(!blockedBy(footprint(tid,P.x,P.y,nf)))P.f=nf;else if(!isKidTool(tid)&&!window.__noTA)turnAssist(tid,nf,dt);}
     tvx=dir.x*full*dir.m;tvy=dir.y*full*dir.m;}
   // ice: once the snow is scraped off an ice patch, you slide
   const fi=(clamp(Math.floor(P.y/2),0,G.rows-1))*G.cols+clamp(Math.floor(P.x/2),0,G.cols-1),onIce=(G.type[fi]===T_ICE||G.def.mode==='blackice')&&G.depth[fi]<CLEAR_T;
@@ -4564,7 +4562,7 @@ function drawNode(i,x,y,st){const L=LEVELS[i],wild=L.area==='secret',stars=save.
   if(!small&&(st!=='locked'||stars>0)){R(b,x-10,y+r,21,7,K);R(b,x-9,y+r+1,19,5,'#13306b');for(let s=0;s<3;s++)b.drawImage(stars>s?SPR.star:SPR.starOff,x-8+s*6,y+r+1);}}
 function nodeLabel(x,y,s,col,bg){const w=textW(s)+6,lx=clamp(Math.round(x-w/2),1,W-w-4);R(b,lx,y,w,9,K);R(b,lx+1,y+1,w-2,7,bg||'#13306b');text(b,s,lx+3,y+2,col||'#ffffff',{outline:null});}
 function gatePos(id){if(id==='lane')return {x:94,y:rivY(94)-RIV_HW-8};if(id==='shops')return {x:92,y:MW_Y0-14};const e=mapEdges().find(e=>e.b===id);if(!e)return null;const p=e.pts[Math.max(0,e.pts.length-30)];return {x:p[0],y:p[1]};}
-const TOLLPOS={retreat:{x:146,y:1752,bx:154},stadium:{x:100,y:1122,bx:110}};
+const TOLLPOS={retreat:{x:146,y:SY(1752),bx:154},stadium:{x:100,y:SY(1122),bx:110}};
 function drawBoom(x,y,down,col){R(b,x-11,y-5,3,8,K);R(b,x-10,y-4,1,6,'#dfe5ef');if(down){R(b,x-10,y-2,22,4,K);for(let k=0;k<5;k++)R(b,x-9+k*4,y-1,2,2,k%2?'#ffffff':(col||'#e03a4e'));R(b,x-9+20,y-1,1,2,'#ffffff');}
   else{R(b,x-10,y-20,4,18,K);for(let k=0;k<4;k++)R(b,x-9,y-19+k*4,2,2,k%2?'#ffffff':(col||'#e03a4e'));}}
 // ---- your helpers, out working round your house: one per Helpers level, up to six ----
@@ -5681,7 +5679,7 @@ window.addEventListener('keyup',e=>{keys[e.key]=false;});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(state==='play'&&run&&!run.ended)paused=true;persist();if(AC)try{Promise.resolve(AC.suspend()).catch(()=>{});}catch(e){}}else if(AC)try{Promise.resolve(AC.resume()).catch(()=>{});}catch(e){}});
 setInterval(persist,5000);
 
-// ================= LAB rev 3 (Nov 20) =================
+ladderApply();// ================= LAB rev 3 (Nov 20) =================
 function labHintOn(){const L=run.lab;if(!L)return false;const M=labM();return !!(M&&M.arrows)||!!L.urgent||L.t<3||L.hintT>0;}
 function labGoldGift(x,y,label){const L=run.lab;if(!L||L.gift)return 0;L.gift=1;const c=Math.max(1,Math.round(labUnit()*(G.def.bonusTwist?7:5)));earn(c);
   addFloat(x,y-12,label||'DONE!','#7fe08a',2);addFloat(x,y-2,'GOLD GIFT'+cplus(c),'#ffd23f',2.2);sfx('fanfare');sfx('gift');buzz(40);shake=Math.max(shake,0.15);
@@ -6088,7 +6086,8 @@ MODES.roundup.tick=function(dt,tid,L){const S=G.lab;if(!S.pens||!S.pens.length||
   const vis=loose.filter(h=>h.y>camY-10&&h.y<camY+VIEW_H+10);
   if(vis.length){const pn=nearest(S.pens.map(q=>({x:q.cx,y:q.cy})));L.tgt=pn?{x:pn.x,y:pn.y,col:'#c98d4a'}:null;}else{const h=nearest(loose.map(q=>({x:q.x+4,y:q.y+3})));L.tgt=h?{x:h.x,y:h.y,col:'#ffffff'}:null;}};
 loadSave();save.sess=(save.sess||0)+1;
-if(PROTO){delete save.labSize;if(SAVE_KEY==='snowplowRush.reviewAll'&&!save.labAll){save.tool=Math.max(save.tool|0,BASE_TOOLS-1);save.rides=Object.assign({},save.rides||{});for(let i=BASE_TOOLS;i<TOOLS.length;i++)save.rides[TOOLS[i].id]=true;save.labAll=1;persist();}} labLadderApply();
+if(PROTO){delete save.labSize;if(SAVE_KEY==='snowplowRush.reviewAll'&&!save.labAll){save.tool=Math.max(save.tool|0,BASE_TOOLS-1);save.rides=Object.assign({},save.rides||{});for(let i=BASE_TOOLS;i<TOOLS.length;i++)save.rides[TOOLS[i].id]=true;save.labAll=1;persist();}}
+if(PROTO&&REVIEW_MODE&&LABQS.has('labmax')){for(let j=0;j<=Math.min(save.tool|0,BASE_TOOLS-1);j++){const m=mLv(TOOLS[j].id);m.speed=MUP_LV;m.size=MUP_LV;}_tc.k='';persist();}
 let offlineAway=0;{const away=(Date.now()-(save.last||Date.now()))/1000;if(save.lv.helpers>0&&away>30){offlineAway=away;offlineGain=helperIncome()*Math.min(offCap(),away)*OFFLINE_RATE*(save.pro?2:1);save.coins+=offlineGain;}}
 function fmtDur(sec){sec=Math.floor(sec);const d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);return d?d+'D'+(h?' '+h+'H':''):h?h+'H'+(m?' '+m+'M':''):Math.max(1,m)+'M';}
 // ---- title logo: drop-in with a bounce, smooth float, a glint sweep every few seconds with a sparkle ----
@@ -6139,7 +6138,7 @@ function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;try{aqTick(
   FRAME_DIMS=[];OV_REC=false;
   requestAnimationFrame(frame);}
 requestAnimationFrame(frame);
-if(TEST_MODE)window.__STEP=(n,dt,dr)=>{if(pendingStart){pendingStart.f=1;runPendingStart();}for(let i=0;i<n;i++){if(window.__botTick)window.__botTick();update(dt||1/30);if(dr&&i%dr===0)draw();}draw();};
+if(TEST_MODE)window.__STEP=(n,dt,dr)=>{if(pendingStart){pendingStart.f=1;runPendingStart();}for(let i=0;i<n;i++){if(window.__botTick)window.__botTick();update(dt||1/30);if(dr&&i%dr===0)draw();}if(!window.__noDraw)draw();};
 if(TEST_MODE)window.__UI={list:()=>ui.map(q=>q.id),rects:()=>ui.map(q=>[q.id,q.x,q.y,q.w,q.h]),press:id=>{const q=ui.find(z=>z.id===id);if(!q)return false;q.fn();return true;},get state(){return state;}};
 window.__MONEY={get run(){return run;},get P(){return P;},get G(){return G;},tool:()=>tool(),setShop:(o,t)=>{shopOpen=o;shopTab=t;},setState:v=>{state=v;},setSkin:(t,k)=>{skinFor=t;skinSel=k;},nextRideIdx:()=>nextRideIdx(),rideNextIdx:()=>rideNextIdx(),owns:i=>owns(i),rideTool:i=>rideTool(i),buyRideCoins:i=>buyRideCoins(i),rideForSale:()=>rideForSale(),buyRide:(i,g)=>buyRide(i,g),premium:()=>shopBuyPremium(),starter:()=>shopBuyStarter(),offCap:()=>offCap(),toolIdx:x=>toolIdx(x),lvIdx:x=>lvIdx(x),startLevel:(i,o)=>startLevel(i,o),endRound:a=>endRound(a),missionOn:i=>missionOn(i),TOOLS};
 if(TEST_MODE)window.__EV=(src)=>eval(src);if(TEST_MODE)window.__LM=(id,w,h)=>{w=w||64;h=h||56;const c=mk(w,h),g=c.getContext('2d');lmArt(g,id,w>>1,h>>1);return c;};

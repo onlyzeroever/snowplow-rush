@@ -2,6 +2,8 @@ import sys
 f=sys.argv[1];s=open(f,encoding='utf-8').read()
 def rep(a,b_,cnt=1):
     global s;assert s.count(a)==cnt,(a[:90],s.count(a));s=s.replace(a,b_)
+# Dec 5: the fairer collision boxes and turn assist moved to main (p195); what's left here is lab-only (folding wings
+# with ?labfold=1, the SMALL curve, Snow Day's mega blade).
 # PLOW SIZES (Alex, Nov 19: "the monster truck, snow boat, and the one before it all feel a little TOO big, especially
 # on some of the smaller maps"). Lab only, with a NEW/OLD switch on the lab screen so you can feel the difference:
 #  1. Wing plows: the blade's wings fold in when they would run into a building, fence or prop, and swing back out in
@@ -17,7 +19,6 @@ function sizeCurve(px){return px<=64?px:64+(px-64)*LABCURVE;}
 function bladeCells(t){t=t||tool();let c=bladeRaw(t);if(labSizeSmall()&&!isKidTool(t.id))c=Math.round(sizeCurve(c*2)/2);
   if(state==='play'&&G&&G.def&&G.def.mode==='snowday')c=Math.round(c*1.7);return c;}
 function sizeComp(){if(!labSizeSmall())return 1;const t=tool();if(isKidTool(t.id))return 1;const r=bladeRaw(t);return r/Math.max(1,Math.round(sizeCurve(r*2)/2));}
-const CSPEC={loader:{hw:11,hh:20},icebreaker:{hw:12,hh:20},super:{hw:11,hh:20},snowcat:{hw:12,hh:19},rotary:{hw:12,hh:20},monster:{hw:11,hh:14},jet:{hw:10,hh:18},mech:{hw:13,hh:12},dragon:{hw:8,hh:17}};
 // wing plow: how far each wing can reach before it would hit a wall / prop (in the blade's own left/right)
 let RIGWING=null;
 function wingUpdate(tid,dt){if(!labSizeNew()||!LABFOLD||isKidTool(tid)||tid==='ufo'||!VSPEC[tid]||!VSPEC[tid].bt){P.wing=null;return;}const s2=VSPEC[tid],half=Math.floor(bladeCells()),f=P.f,
@@ -33,8 +34,6 @@ const LABSZ=(()=>{try{return new URLSearchParams(location.search).get('labsize')
 // blades (the size Alex asked about; clears 10-13 points less of a small job), OLD = as live
 function labSizeMode(){if(!PROTO)return 'old';const m=LABSZ||save.labSize||'new';return m==='old'||m==='small'?m:'new';}
 function labSizeNew(){return labSizeMode()!=='old';}function labSizeSmall(){return labSizeMode()==='small'||(PROTO&&LABQS.has('labcurve'));}""")
-rep("function footprint(tid,x,y,f){if(isKidTool(tid))return{x:x-5,y:y-5,w:10,h:6};const s=VSPEC[tid];",
-    "function footprint(tid,x,y,f){if(isKidTool(tid))return{x:x-5,y:y-5,w:10,h:6};const s=(labSizeNew()&&LABTRIM&&CSPEC[tid])||VSPEC[tid];")
 rep("function valueMult(){return ","function valueMult(){return sizeComp()*")
 rep("  const br=bladeRect(tid,P.x,P.y,P.f,bwPx);","  wingUpdate(tid,dt);const br=foldRect(tid,P.x,P.y,P.f,bwPx);")
 rep("const pdraw=()=>{drawRig(b,tid,P.x,P.y,","const pdraw=()=>{RIGWING=P.wing&&!(P.spin>0)?P.wing:null;drawRig(b,tid,P.x,P.y,")
@@ -44,14 +43,5 @@ rep("g.save();g.translate(x,y);g.rotate(f*Math.PI/2);if(flash)g.globalAlpha=0.5;
     "for(const [sg,len] of [[-1,wg.n],[1,wg.p]])if(len<wg.half-0.5){const ex=Math.round(sg*len),y0=-vs.hh-vs.bt;R(g,sg<0?ex-1:ex-2,y0-1,3,vs.bt+2,K);R(g,sg<0?ex:ex-1,y0,1,vs.bt,'#9aa4b8');}}"
     "else g.drawImage(v.c,-v.ox,-v.oy);")
 
-# turn assist (NEW sizes): a big machine whose turn is blocked eases up to 10 px forward/back (or across) to where the turn fits
-rep("if(nf!==P.f&&!blockedBy(footprint(tid,P.x,P.y,nf)))P.f=nf;",
-    "if(nf!==P.f){if(!blockedBy(footprint(tid,P.x,P.y,nf)))P.f=nf;else if(labSizeNew()&&!isKidTool(tid)&&!window.__noTA)turnAssist(tid,nf,dt);}")
-rep("function updatePlay(dt){",r"""function turnAssist(tid,nf,dt){const vert=P.f===0||P.f===2,st=Math.max(1,moveSpeed()*dt),sgF=(P.f===0||P.f===3)?-1:1,sgT=(nf===1||nf===2)?1:-1;
-  for(let d=1;d<=10;d++)for(const ax of vert?['y','x']:['x','y'])for(const sg of (ax===(vert?'y':'x')?[sgF,-sgF]:[sgT,-sgT])){const ox=ax==='x'?sg*d:0,oy=ax==='y'?sg*d:0;
-    if(blockedBy(footprint(tid,P.x+ox,P.y+oy,nf))||blockedBy(footprint(tid,P.x+ox,P.y+oy,P.f)))continue;
-    const m=Math.min(d,st)*sg,mx=ax==='x'?m:0,my=ax==='y'?m:0;if(blockedBy(footprint(tid,P.x+mx,P.y+my,P.f)))return;P.x+=mx;P.y+=my;run.taN=(run.taN||0)+1;
-    if(!blockedBy(footprint(tid,P.x,P.y,nf)))P.f=nf;return;}}
-function updatePlay(dt){""")
 open(f,'w',encoding='utf-8').write(s)
-print('p153 lab plow sizes: wing plows, blade curve, coin compensation, fairer collision boxes (NEW only on the lab screen), turn assist')
+print('p153 lab plow sizes: wing plows (?labfold=1), blade curve (SMALL), Snow Day mega blade')

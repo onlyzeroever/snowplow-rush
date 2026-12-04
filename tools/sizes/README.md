@@ -24,3 +24,8 @@ hard bumps 69.6% -> 76.0% cleared, soft bumps 71.3% -> 79.8% (Icebreaker 59% -> 
 Findings: maps are 180 px wide and 3 stars need 85%, so a blade over ~153 px clears 3 stars of an open stretch in one
 straight pass (today's maxed Icebreaker 156, Wild Rides 160). Testers in the Suburbs were hit 19-20 times a minute in
 big machines (3-7 in the kid tools); 3 in 4 bot hits were diagonal grazes of tiny props.
+
+Merged into main (Dec 5, main patch p195): the trimmed boxes (CSPEC), turn assist, soft bumps (was lab p192), the linear
+ladder, Wild Ride widths/speeds and job clocks (was lab p193) are now in every build: website, app and lab. The lab keeps
+only its own extras in p153 (folding wings with ?labfold=1, SMALL, the Snow Day mega blade) and p197 (?labmax).
+tools/audit/sizes195.js checks the merged sizes on any build; lab193.js retired with p193.
