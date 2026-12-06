@@ -1,6 +1,6 @@
 // Balance sweep (Dec 5): every job x every machine a player could have there x upgrade levels, played by the test bot
 // (tools/audit/botplay.js) without drawing (window.__noDraw, p196), so old and new builds compare run for run.
-//   node tools/audit/balance.js page=index6.html out=/tmp/bal.json [workers=2] [seeds=1] [lvs=0,3,6] [set=base|rides]
+//   node tools/audit/balance.js page=index6.html out=/tmp/bal.json [workers=2] [seeds=1] [lvs=0,3,6] [set=base|rides] [ride=jet|monster|mech|dragon: the Wild Ride for set=rides]
 //        [jobs=all|id,id] [q=extra&query] [avoid=1: the bot steers round people, like a player] [mach=arrive2|id,id] [cfg={json}: bot settings]
 // set=base:  each job with the area's arrival machine and every machine after it up to the Icebreaker (Wild Ride jobs:
 //            their own ride); lvs = SPEED and WIDTH levels of that machine.
@@ -20,11 +20,11 @@ const ARRIVE = { suburbs: 'shovel', farm: 'tractor', city: 'truck', themepark: '
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
   const p0 = await (await browser.newContext({ viewport: { width: 360, height: 640 } })).newPage();
   await p0.goto(URL); await p0.waitForTimeout(800);
-  const plan = await p0.evaluate(([SET, JOBS, ARRIVE]) => { const R = window.__SR, T = R.TOOLS.map(t => t.id), out = [], ib = T.indexOf('icebreaker');
+  const plan = await p0.evaluate(([SET, JOBS, ARRIVE, RIDE]) => { const R = window.__SR, T = R.TOOLS.map(t => t.id), out = [], ib = T.indexOf('icebreaker');
     R.LEVELS.forEach(L => { if (L.id === 'farm_old') return; if (JOBS !== 'all' && !JOBS.split(',').includes(L.id)) return;
       if (SET === 'base') { if (L.tool) out.push([L.id, L.tool, L.area]); else { const e = Math.max(0, T.indexOf(ARRIVE[L.area] || 'shovel')); for (let i = e; i <= ib; i++) out.push([L.id, T[i], L.area]); } }
-      else if (!L.tool) out.push([L.id, 'jet', L.area]); });
-    return { out, nd: typeof window.__STEP === 'function' }; }, [SET, JOBS, ARRIVE]);
+      else if (!L.tool) out.push([L.id, RIDE, L.area]); });
+    return { out, nd: typeof window.__STEP === 'function' }; }, [SET, JOBS, ARRIVE, A.ride || 'jet']);
   await p0.context().close();
   const ORD = ['shovel', 'pusher', 'blower', 'tractor', 'truck', 'super', 'loader', 'snowcat', 'rotary', 'icebreaker'];
   const keep = (job, m, area) => { if (!MACH) return true; if (MACH === 'arrive2') { const e = ORD.indexOf(ARRIVE[area]); const i = ORD.indexOf(m); return i < 0 || (i >= e && i <= e + 1); } return MACH.split(',').includes(m); };

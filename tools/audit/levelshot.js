@@ -24,7 +24,7 @@ const PAGE = A.page || 'app6.html', TOOL = A.tool || 'truck', OUT = A.out || `/t
       EV(`(()=>{tNow=0;save.tut=true;save.privSeen=true;save.story=save.story||{};AREA_SEQ.forEach(a=>save.story[a]=true);save.dailyEver=true;offerOpen=null;
         save.tool=Math.max(save.tool,${Math.min(ti, 9)});save.rides=save.rides||{};if(${ti}>=10){save.rides['${tool}']=true;save.ibEver=true;}save.use=${ti};
         const m=mLv('${tool}');m.speed=4;m.size=4;save.lv.value=4;return 1;})()`);
-      R.startLevel(i); window.__HOLD = true;
+      R.startLevel(i); window.__HOLD = true; EV('run.moved=true;1'); // hide the DRAG ANYWHERE hint so the whole job shows (Dec 6)
       window.__STEP(2, 1 / 30, 0);
     }
     return JSON.parse(EV('JSON.stringify({ph:G.ph,pw:G.pw,VIEW_Y,VIEW_H,H,nb:G.neighbours.map(n=>({x:n.x,y:n.y,path:n.path,rects:n.rects,state:n.state}))})'));
