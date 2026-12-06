@@ -490,6 +490,8 @@ function smallHouseSprite(wall,dark,door){
   R(g,30,0,8,10,K);R(g,31,2,6,7,'#b8433f');R(g,29,0,10,3,PAL.W);R(g,29,0,10,1,K);
   R(g,23,47,16,3,K);R(g,24,47,14,2,'#9aa1b5');
   return c;}
+// a fence piece that ends at a gap gets a post at its bottom end too (Dec 6)
+function fenceGapSprite(h,end){const c=fenceSprite(h);if(end){const g=c.getContext('2d');R(g,0,h-4,12,4,K);R(g,1,h-3,10,2,'#55321d');R(g,1,h-3,10,1,'#8a5a34');}return c;}
 function fenceSprite(h){const c=mk(12,h),g=c.getContext('2d');R(g,0,0,12,h,K);R(g,1,0,10,h,'#a8673a');R(g,2,0,1,h,'#e0b070');R(g,3,0,1,h,'#c98d4a');R(g,9,0,2,h,'#7a4a2a');
   for(let y=0;y<h;y+=6){R(g,1,y,10,1,'#6b4426');if((y/6)%3===1)R(g,5,y+3,2,1,'#7a4a2a');}for(let y=0;y<h;y+=24){R(g,0,y,12,4,K);R(g,1,y+1,10,2,'#55321d');R(g,1,y+1,10,1,'#8a5a34');}R(g,1,0,1,h,PAL.W);return c;}
 // visual audit fixes to job data (Nov 19): applied once, before a job is first built
@@ -1522,7 +1524,7 @@ const CHASERS={grimshaw:{name:'MRS. GRIMSHAW',frames:[grimshawSprite(0),grimshaw
   catchLine:'GOTCHA!',col:'#ff7ab0'}};
 function chaserMap(hz){const G2=G,cs=6,cols=Math.ceil(G2.pw/cs),rows=Math.ceil(G2.ph/cs);
   if(!hz.pass){hz.pass=new Uint8Array(cols*rows);for(let r=0;r<rows;r++)for(let c2=0;c2<cols;c2++){const x=c2*cs+cs/2-hz.w/2,y=r*cs+cs/2-hz.h/2;let ok=x>=1&&y>=1&&x+hz.w<=G2.pw-1&&y+hz.h<=G2.ph-1;
-      if(ok)for(const o of G2.obstacles)if(x<o.x+o.w&&x+hz.w>o.x&&y<o.y+o.h&&y+hz.h>o.y){ok=false;break;}hz.pass[r*cols+c2]=ok?1:0;}hz.cols=cols;hz.rows=rows;hz.dist=new Int32Array(cols*rows);}
+      if(ok)for(const o of G2.obstacles)if(x<o.x+o.w&&x+hz.w>o.x&&y<o.y+o.h&&y+hz.h>o.y){ok=false;break;}if(ok&&wildHit({x,y,w:hz.w,h:hz.h}))ok=false;hz.pass[r*cols+c2]=ok?1:0;}hz.cols=cols;hz.rows=rows;hz.dist=new Int32Array(cols*rows);}
   const D=hz.dist;D.fill(-1);let pc=Math.floor(P.x/cs),pr2=Math.floor(P.y/cs);pc=Math.max(0,Math.min(cols-1,pc));pr2=Math.max(0,Math.min(rows-1,pr2));
   const q=[];const seed=(c2,r)=>{const k=r*cols+c2;if(c2<0||r<0||c2>=cols||r>=rows||D[k]>=0||!hz.pass[k])return;D[k]=0;q.push(k);};
   for(let rr=-2;rr<=2;rr++)for(let cc=-2;cc<=2;cc++)if(Math.abs(rr)+Math.abs(cc)<=2)seed(pc+cc,pr2+rr);
@@ -2568,7 +2570,7 @@ function buildLevel(idx){
     g.start={x:90,y:130};
   } else if(L.id==='junkyard'){
     setT(T_ASPH,0,0,pw,ph);setT(T_CONC,78,0,24,ph);
-    for(let y=0;y<ph;y+=204){ob(fenceSprite(206),0,y,0,0,12,206);ob(fenceSprite(206),168,y,0,0,12,206);}
+    {const lanes=[68];for(let ry=90;ry<ph-60;ry+=150)lanes.push(ry+128);g.crossFixed=lanes;const cuts=lanes.map(y=>[y-4,y+13]).concat([[ph,ph]]);for(const fx of [0,168]){let y=0;for(const [a,c] of cuts){while(y<a){const hh=Math.min(206,a-y);ob(fenceGapSprite(hh,a<ph&&y+hh>=a),fx,y,0,0,12,hh);y+=hh;}y=c;}}}
     ob(smallHouseSprite('#8793a8','#55607a','#a8673a'),104,4,0,0,44,48);ob(cabinSprite(),20,10,0,0,44,26);
     const rust=[['#a8673a','#6b3f22'],['#7a8a9a','#4f5a70'],['#8a5a8a','#5a3a5a'],['#6a8a5a','#4a6a3a'],['#b0504a','#7a2a2a']];let ri=0;
     for(let ry=90;ry<ph-60;ry+=150){for(const bx of [14,40,112,140]){if(hash(bx,ry)%6===0)continue;const c=rust[ri++%rust.length];const o=ob(wreckSprite(c[0],c[1]),bx,ry,1,2,22,28);o.junk=true;}
@@ -2786,7 +2788,7 @@ function drawMonster(g,ox,oy,fr,c){
   const tyre=(tx,ty)=>{R(g,tx,ty,11,15,K);R(g,tx+1,ty+1,9,13,'#2a2a36');for(let i=0;i<5;i++){const yy=ty+1+((i*3+fr)%13);R(g,tx,yy,2,2,K);R(g,tx+9,yy,2,2,K);R(g,tx+2,yy,7,1,'#3c3f52');}
     R(g,tx+3,ty+5,5,5,K);R(g,tx+4,ty+6,3,3,'#c6d0dc');R(g,tx+5,ty+7,1,1,'#55607a');R(g,tx+1,ty+1,9,1,'#55586a');};
   R(g,ox-16,oy-10,32,3,K);R(g,ox-15,oy-9,30,1,'#8793a8');R(g,ox-16,oy+8,32,3,K);R(g,ox-15,oy+9,30,1,'#8793a8');
-  tyre(ox-20,oy-17);tyre(ox+9,oy-17);tyre(ox-20,oy+2);tyre(ox+9,oy+2);
+  tyre(ox-16,oy-17);tyre(ox+5,oy-17);tyre(ox-16,oy+2);tyre(ox+5,oy+2);
   const x=ox-8,y=oy-16;R(g,x,y,16,32,K);R(g,x+1,y+1,14,30,c.b);R(g,x+1,y+1,14,1,c.l);R(g,x+1,y+1,1,30,c.l);R(g,x+14,y+1,1,30,c.d);
   R(g,x+5,y+2,6,4,K);R(g,x+6,y+3,4,2,'#8793a8');R(g,x+7,y+3,2,1,'#2a2a36');
   R(g,x+2,y+7,12,2,K);for(let i=0;i<4;i++)R(g,x+3+i*3,y+7,2,1,fr%2===i%2?'#ffef7a':'#ffd23f');
@@ -2794,7 +2796,7 @@ function drawMonster(g,ox,oy,fr,c){
   R(g,x+2,y+14,12,4,c.d);R(g,x+3,y+14,10,1,c.l);
   R(g,x+1,y+19,14,2,K);R(g,x+2,y+19,12,1,'#c6d0dc');R(g,x+2,y+18,1,3,K);R(g,x+13,y+18,1,3,K);
   R(g,x+2,y+21,12,9,K);R(g,x+3,y+22,10,7,c.d);for(let i=0;i<3;i++)R(g,x+3,y+23+i*2,10,1,'rgba(0,0,0,0.18)');R(g,x+5,y+24,6,3,'#55607a');
-  for(const ex of [x-2,x+16]){R(g,ex,y+17,2,9,K);R(g,ex,y+18,1,7,'#e8eef8');}if(fr%2)for(const ex of [x-2,x+16])R(g,ex-1,y+14,4,3,'rgba(200,210,225,0.75)');
+  for(const ex of [x,x+14]){R(g,ex,y+17,2,9,K);R(g,ex,y+18,1,7,'#e8eef8');}if(fr%2)for(const ex of [x,x+14])R(g,ex-1,y+14,4,3,'rgba(200,210,225,0.75)');
   if(c.deco==='flames'){for(const sx of [x+1,x+12]){R(g,sx,y+3,3,2,'#f07a1a');R(g,sx,y+5,3,2,'#ffc727');R(g,sx+(sx<ox?1:0),y+2,2,1,'#e03a4e');}R(g,x+1,y+22,2,6,'#f07a1a');R(g,x+13,y+22,2,6,'#f07a1a');}
   else if(c.deco==='tiger'){for(let i=0;i<5;i++)R(g,x+1,y+3+i*6,3,1,'#2a2a36'),R(g,x+12,y+4+i*6,3,1,'#2a2a36');R(g,x+2,y-2,4,3,K);R(g,x+3,y-1,2,2,c.b);R(g,x+10,y-2,4,3,K);R(g,x+11,y-1,2,2,c.b);}
   else if(c.deco==='antenna'){R(g,x+4,y+12,1,6,K);R(g,x+11,y+12,1,6,K);R(g,x+3,y+11,3,2,'#ff4fa3');R(g,x+10,y+11,3,2,'#ff4fa3');}
@@ -2969,7 +2971,7 @@ function drawRig(g,tid,x,y,f,bwPx,pl,bob,fr,flash,si,kidOverride){
   } else {const v=vehicleSprite(tid,bwPx,pl,fr,si);
     if(tid==='ufo'){g.fillStyle='rgba(30,40,80,0.28)';pixCircle(g,x,y+4,11);const lift=6+bob;g.save();g.translate(x,y-lift);g.rotate(f*Math.PI/2);if(flash)g.globalAlpha=0.5;g.drawImage(v.c,-v.ox,-v.oy);g.restore();return;}
     g.save();g.translate(x,y);g.rotate(f*Math.PI/2);if(flash)g.globalAlpha=0.5;const vs=VSPEC[tid],wg=RIGWING;RIGWING=null;if(wg&&wg.f===f&&(wg.n<wg.half-0.5||wg.p<wg.half-0.5)){const bh=Math.max(rigBodyHalf(v,vs.hh),vs.hw+1);g.save();g.beginPath();g.rect(-bh,-300,bh*2,600);g.rect(-wg.n,-300,wg.n+wg.p,300-vs.hh+3);g.clip();g.drawImage(v.c,-v.ox,-v.oy);g.restore();for(const [sg,len] of [[-1,wg.n],[1,wg.p]])if(len<wg.half-0.5){const ex=Math.round(sg*len),y0=-vs.hh-vs.bt;R(g,sg<0?ex-1:ex-2,y0-1,3,vs.bt+2,K);R(g,sg<0?ex:ex-1,y0,1,vs.bt,'#9aa4b8');}}else g.drawImage(v.c,-v.ox,-v.oy);if(vs.bt)drawGuards(g,-Math.floor(bwPx/2),-vs.hh-vs.bt,bwPx,vs.bt,true);g.restore();}}
-var CSPEC={loader:{hw:11,hh:20},icebreaker:{hw:12,hh:20},super:{hw:11,hh:20},snowcat:{hw:12,hh:19},rotary:{hw:12,hh:20},monster:{hw:11,hh:14},jet:{hw:10,hh:18},mech:{hw:13,hh:12},dragon:{hw:8,hh:17}};
+var CSPEC={loader:{hw:11,hh:20},icebreaker:{hw:12,hh:20},super:{hw:11,hh:20},snowcat:{hw:12,hh:19},rotary:{hw:12,hh:20},monster:{hw:14,hh:16},jet:{hw:10,hh:18},mech:{hw:13,hh:12},dragon:{hw:8,hh:17}};
 function footprint(tid,x,y,f){if(isKidTool(tid))return{x:x-5,y:y-5,w:10,h:6};const s=(CSPEC&&CSPEC[tid])||VSPEC[tid];
   return (f===0||f===2)?{x:x-s.hw,y:y-s.hh,w:s.hw*2,h:s.hh*2}:{x:x-s.hh,y:y-s.hw,w:s.hh*2,h:s.hw*2};}
 function bladeRect(tid,x,y,f,bw){
@@ -3456,19 +3458,33 @@ function bodyClear(B){if(!B)return true;const [bx,by,s,base]=B,w=s.width,h=s.hei
     const qa=aMask(q.spr);let n=0;for(let yy=y0;yy<y1;yy++)for(let xx=x0;xx<x1;xx++)if(qa[(yy-q.y)*q.w+(xx-q.x)]&&ma[(yy-by)*w+(xx-bx)]&&++n>=3)return false;}
   return true;}
 function mClear(kind,hz,x,y){return bodyClear(moverBox(kind,hz,x,y));}
+// a prop drawn just behind a standing thrower, its bottom edge on the thrower's head, reads as standing on it (Dec 6)
+function headHit(x,y){const s=SPR.thrower,w=s.width,h=s.height,bx=Math.round(x)-6,by=Math.round(y)-14,ma=aMask(s),pb=propBands();
+  for(let k=Math.floor((by-3)/64);k<=Math.floor((by+h)/64);k++)for(const q of (pb.get(k)||[])){if(q.base<by-3||q.base>by+5)continue;
+    const x0=Math.max(bx,q.x),x1=Math.min(bx+w,q.x+q.w),y0=Math.max(by-3,q.y),y1=Math.min(by+h,q.y+q.h);if(x1<=x0||y1<=y0)continue;
+    const qa=aMask(q.spr);let n=0;for(let yy=y0;yy<y1;yy++)for(let xx=x0;xx<x1;xx++){if(!qa[(yy-q.y)*q.w+(xx-q.x)])continue;
+      if(yy>=by?ma[(yy-by)*w+(xx-bx)]:(xx>=bx+2&&xx<bx+w-2))if(++n>=3)return true;}}
+  return false;}
 // at the start of a job: anything standing in a prop moves to the nearest clear spot (spiral, up to 30px)
 function settleMovers(){const g=G,free=(kind,hz,x,y,w,h)=>{if(x<1||y<1||x+w>g.pw-1||y+h>g.ph-1)return false;const r={x,y,w,h};if(wildHit(r))return false;for(const o of g.obstacles)if(overlap(r,o))return false;
     for(let cy=Math.floor(y/2);cy<Math.ceil((y+h)/2);cy++)for(let cx=Math.floor(x/2);cx<Math.ceil((x+w)/2);cx++)if(g.type[cy*g.cols+cx]===T_BLOCK)return false;return mClear(kind,hz,kind==='cow'?x+5:x,kind==='cow'?y+3:y);};
-  const spiral=(kind,hz,x0,y0,w,h,set)=>{if(free(kind,hz,x0,y0,w,h))return;for(let d=2;d<=30;d+=2)for(let a=0;a<16;a++){const x=Math.round(x0+Math.cos(a/16*Math.PI*2)*d),y=Math.round(y0+Math.sin(a/16*Math.PI*2)*d);if(free(kind,hz,x,y,w,h)){set(x,y);return;}}};
+  const spiral=(kind,hz,x0,y0,w,h,set,R2)=>{if(free(kind,hz,x0,y0,w,h))return;for(let d=2;d<=(R2||30);d+=2)for(let a=0;a<16;a++){const x=Math.round(x0+Math.cos(a/16*Math.PI*2)*d),y=Math.round(y0+Math.sin(a/16*Math.PI*2)*d);if(free(kind,hz,x,y,w,h)){set(x,y);return;}}};
   for(const cw of g.cows)spiral('cow',cw,cw.x-5,cw.y-3,10,5,(x,y)=>{cw.x=x+5;cw.y=y+3;});
+  for(const hz of g.hazards)if(hz.kind==='chaser')spiral('chaser',hz,hz.x,hz.y,hz.w,hz.h,(x,y)=>{hz.x=x;hz.y=y;},60);
   for(const hz of g.hazards){if(['dog','cart','ped','sheep','bumper'].includes(hz.kind)&&!hz.gull&&!hz.ghost)spiral(hz.kind,hz,hz.x,hz.y,hz.w,hz.h,(x,y)=>{if(hz.hx!=null){hz.hx+=x-hz.x;hz.hy+=y-hz.y;}hz.x=x;hz.y=y;});
-    else if(hz.kind==='thrower'&&hz.sx!=null&&!mClear('thrower',hz,hz.sx,hz.sy)){for(let d=2,done=0;d<=64&&!done;d+=2)for(let a=0;a<24&&!done;a++){const dx=Math.round(Math.cos(a/24*Math.PI*2)*d),dy=Math.round(Math.sin(a/24*Math.PI*2)*d);
+    else if(hz.kind==='thrower'&&hz.sx!=null&&(!mClear('thrower',hz,hz.sx,hz.sy)||headHit(hz.sx,hz.sy))){for(let d=2,done=0;d<=64&&!done;d+=2)for(let a=0;a<24&&!done;a++){const dx=Math.round(Math.cos(a/24*Math.PI*2)*d),dy=Math.round(Math.sin(a/24*Math.PI*2)*d);
         const r={x:hz.x+dx,y:hz.y+dy,w:hz.w,h:hz.h};let ok=r.x>1&&r.x+r.w<g.pw-1&&!wildHit(r);if(ok)for(const o of g.obstacles)if(overlap(r,o)){ok=false;break;}
-        if(ok&&mClear('thrower',hz,hz.sx+dx,hz.sy+dy)){hz.x+=dx;hz.y+=dy;hz.sx+=dx;hz.sy+=dy;if(hz.tx!=null){hz.tx+=dx;hz.ty+=dy;}done=1;}}}}}
+        if(ok&&mClear('thrower',hz,hz.sx+dx,hz.sy+dy)&&!headHit(hz.sx+dx,hz.sy+dy)){hz.x+=dx;hz.y+=dy;hz.sx+=dx;hz.sy+=dy;if(hz.tx!=null){hz.tx+=dx;hz.ty+=dy;}done=1;}}}}}
+// crossings keep to rows clear of props and bushes right across the map (Dec 6)
+function crossLanes(kind){const g=G,key='_cl'+kind;if(g[key])return g[key];if(g.crossFixed&&kind==='tug')return g[key]=g.crossFixed.slice();
+  const h=kind==='tug'?9:6,out=[];for(let y=30;y<=g.ph-20;y+=2){const band={x:0,y:y-2,w:g.pw,h:h+4};let ok=!wildHit(band);if(ok)for(const o of g.obstacles)if(overlap(band,o)){ok=false;break;}if(ok)out.push(y);}
+  return g[key]=out;}
+function crossRow(kind,y0){const L=crossLanes(kind);let best=null,bd=91;for(const y of L){const d=Math.abs(y-y0);if(d<bd){bd=d;best=y;}}
+  if(best!=null)return best;return G.crossFixed&&kind==='tug'?null:y0;}
 function updateHazards(dt,tid){
   const pr=footprint(tid,P.x,P.y,P.f),bwr=bladeRect(tid,P.x,P.y,P.f,bladeCells()*2);
   // spawners (sledders, tugs) cross the map near the player, with a warning first
-  for(const sp of G.spawners){sp.t-=dt;if(sp.t<=0){sp.t=rnd(sp.every[0],sp.every[1]);const fromLeft=Math.random()<0.5,y=clamp(P.y+rnd(-50,40),30,G.ph-20);
+  for(const sp of G.spawners){sp.t-=dt;if(sp.t<=0){sp.t=rnd(sp.every[0],sp.every[1]);const fromLeft=Math.random()<0.5,y=crossRow(sp.kind,clamp(P.y+rnd(-50,40),30,G.ph-20));if(y==null)continue;
     if(sp.kind==='sled')G.hazards.push({kind:'sled',x:fromLeft?-20:W+4,y,w:14,h:6,vx:fromLeft?95:-95,warn:0.9,big:false});
     else G.hazards.push({kind:'tug',x:fromLeft?-34:W+2,y,w:30,h:9,vx:fromLeft?45:-45,warn:1.2,big:true});
     sfx('warn');}}
